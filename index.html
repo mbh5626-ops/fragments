@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Study Hub</title>
+<style>
+:root{--bg:#14161a;--card:#22262d;--box:#2f3b36;--accent:#8ab4a0;--text:#e8eaed;--mute:#9aa0a6;--line:#4a5260}
+@media(prefers-color-scheme:light){:root{--bg:#f4f5f7;--card:#fff;--box:#dfeee6;--text:#1f2328;--mute:#5f6670;--line:#b5bcc6;--accent:#2f7d5b}}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--text)}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px;background:var(--card);position:sticky;top:0;z-index:5}
+h1{font-size:18px;margin:0;flex:1}
+select,input,button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+button{cursor:pointer}
+#bar{height:5px;background:var(--line)}#fill{height:100%;width:0;background:var(--accent);transition:width .4s}
+#info{font-size:13px;color:var(--mute);padding:6px 14px}
+#map{overflow:auto;padding:16px;min-height:60vh}
+.node{display:flex;align-items:center}
+.kids{display:flex;flex-direction:column;margin-left:24px;border-left:2px solid var(--line)}
+.kids>.node{position:relative;padding:4px 0 4px 24px}
+.kids>.node::before{content:"";position:absolute;left:0;top:50%;width:24px;border-top:2px solid var(--line)}
+.box{background:var(--box);border:1px solid transparent;border-radius:8px;padding:6px 10px;font-size:13px;text-align:left;max-width:260px;white-space:normal}
+.box.done{border-color:var(--accent);opacity:.7}.box.hit{outline:2px solid #e6b800}
+.tg{width:22px;padding:2px;margin-left:4px;font-size:12px}
+#panel{position:fixed;left:0;right:0;bottom:0;max-height:55vh;overflow:auto;background:var(--card);padding:16px;border-top:2px solid var(--accent);transform:translateY(110%);transition:transform .3s;z-index:9}
+#panel.open{transform:none}
+@media(min-width:800px){#panel{left:auto;top:0;width:360px;max-height:none;border-top:0;border-left:2px solid var(--accent);transform:translateX(110%)}#panel.open{transform:none}}
+#panel a{display:block;margin:6px 0;color:var(--accent)}
+#timer{font-variant-numeric:tabular-nums}
+</style></head><body>
+<header><h1>📚 Study Hub</h1>
+<select id="sub"></select><input id="q" placeholder="Search…">
+<button id="tm" title="25-minute focus timer"><span id="timer">25:00</span> ▶</button></header>
+<div id="bar"><div id="fill"></div></div><div id="info"></div><div id="map"></div>
+<aside id="panel"></aside>
+<script src="data.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let S={};try{S=JSON.parse(localStorage.getItem("study")||"{}")}catch(e){}
+S.done=S.done||{};S.fold=S.fold||{};
+const save=()=>{try{localStorage.setItem("study",JSON.stringify(S))}catch(e){}};
+let cur=0,nodes=[];
+DATA.forEach((d,i)=>$("sub").add(new Option(d.subject,i)));
+$("sub").onchange=e=>{cur=+e.target.value;draw()};
+$("q").oninput=()=>draw();
+function walk(n,p){n.id=p;nodes.push(n);(n.c||[]).forEach((k,i)=>walk(k,p+"."+i))}
+function draw(){
+ nodes=[];walk(DATA[cur].tree,cur+"");
+ const q=$("q").value.trim().toLowerCase();
+ $("map").innerHTML="";$("map").append(mk(DATA[cur].tree,q));
+ const leaves=nodes.filter(n=>!n.c),d=leaves.filter(n=>S.done[n.id]).length;
+ $("fill").style.width=(leaves.length?d/leaves.length*100:0)+"%";
+ $("info").textContent=d+" of "+leaves.length+" topics studied";
+}
+function mk(n,q){
+ const w=document.createElement("div"),row=document.createElement("div");row.className="node";
+ const b=document.createElement("button");b.className="box"+(S.done[n.id]?" done":"")+(q&&n.t.toLowerCase().includes(q)?" hit":"");
+ b.textContent=(S.done[n.id]?"✓ ":"")+n.t;b.onclick=()=>open(n);row.append(b);
+ if(n.c){const t=document.createElement("button");t.className="tg";t.textContent=S.fold[n.id]?">":"<";
+  t.onclick=()=>{S.fold[n.id]=!S.fold[n.id];save();draw()};row.append(t)}
+ w.append(row);
+ if(n.c&&!S.fold[n.id]){const k=document.createElement("div");k.className="kids";n.c.forEach(c=>k.append(mk(c,q)));row.append(k)}
+ return w}
+function open(n){
+ const p=$("panel");p.className="open";
+ p.innerHTML="<button onclick=\"$('panel').className=''\">✕ Close</button><h3></h3><p></p><div></div><label><input type=checkbox> Mark as studied</label>";
+ p.querySelector("h3").textContent=n.t;p.querySelector("p").textContent=n.n||"No notes yet.";
+ (n.f||[]).forEach(f=>{const a=document.createElement("a");a.href=f.url;a.target="_blank";a.textContent="📄 "+f.name;p.querySelector("div").append(a)});
+ const c=p.querySelector("input");c.checked=!!S.done[n.id];
+ c.onchange=()=>{S.done[n.id]=c.checked;save();draw()}}
+let left=1500,iv=null;
+function show(){$("timer").textContent=String(Math.floor(left/60)).padStart(2,"0")+":"+String(left%60).padStart(2,"0")}
+$("tm").onclick=()=>{if(iv){clearInterval(iv);iv=null;left=1500;show();return}
+ iv=setInterval(()=>{left--;show();if(left<=0){clearInterval(iv);iv=null;left=1500;alert("Time for a break! ☕");show()}},1000)};
+draw();
+</script></body></html>
