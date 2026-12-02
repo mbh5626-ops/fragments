@@ -58,24 +58,40 @@ svg path.prereq{stroke:var(--gd)!important;stroke-dasharray:7 5}svg path.related
 @keyframes sy{from{transform:scaleY(0)}}@keyframes sx{from{transform:scaleX(0)}}@keyframes pop{from{transform:scale(0);opacity:0}}
 .wpt{animation-delay:1.7s}#intro b{animation-delay:3s}#intro i{animation-delay:3.4s}
 .hero h1,.hero small,.hero p{text-shadow:3px 3px 0 rgba(10,6,40,.4)}
+body{background:var(--bg)}main{padding:0;min-height:0}
+#scene{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}.mp #scene{display:none}
+#sky{position:absolute;left:0;top:0;width:100%;height:300vh;background:linear-gradient(#f7c4b4 0,#ee98b8 8%,#a47bd6 18%,#5b44a8 30%,#2b2060 42%,#17103a 70%);will-change:transform}
+.ly{position:absolute;left:0;width:100%;bottom:0;will-change:transform}.mt{display:block}
+#stars{top:0;bottom:auto;height:100%;opacity:0}
+.moonL{left:auto;right:7vw;top:12vh;bottom:auto;width:min(28vmin,230px)}
+.cl{position:absolute;left:-220px;animation:dr var(--d) linear infinite}@keyframes dr{to{transform:translateX(calc(100vw + 440px))}}
+header{position:absolute;top:0;left:0;right:0;background:transparent;border:0;text-shadow:0 1px 8px rgba(36,27,82,.6)}
+.mp header{position:static;background:var(--dk);border-bottom:3px solid #3b3280;text-shadow:none}.lk{color:var(--cr)}
+main>:not(.s):not(#maps):not(#vp){margin-left:20px;margin-right:20px}main>h2{margin-top:90px}
+.s{min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding:80px 6vw 40px;position:relative}
+.h0{align-items:center;text-align:center}.h0 h1{font-weight:300;letter-spacing:.42em;margin:0 -.42em 0 0;font-size:clamp(28px,8.2vw,84px);text-shadow:3px 4px 0 rgba(36,27,82,.45)}
+.h0 p{letter-spacing:.3em;text-transform:uppercase;font-size:clamp(10px,2.4vw,15px);color:#fff0e6;margin:14px 0 26px;text-shadow:0 2px 10px rgba(36,27,82,.7)}
+.cue{margin-top:36px;animation:bn 1.6s ease-in-out infinite alternate}@keyframes bn{to{transform:translateY(10px)}}
+.tx{max-width:520px}.tx h2{font-size:clamp(28px,5vw,44px);text-transform:none;letter-spacing:0;color:var(--cr);font-weight:500;margin:0 0 12px}.tx p{color:#d9d2ff;line-height:1.7}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-top:28px}.steps .card b{display:block;color:var(--gd);font-size:28px;font-weight:300}
+#maps{display:block;padding:12vh 6vw 22vh}
+header input{width:130px}header .logo{flex:1 1 auto;min-width:0}header.sc{background:var(--dk)}.tx p,.tx h2{text-shadow:0 2px 10px rgba(23,16,58,.8)}
 </style></head><body>
-<svg id="cn" viewBox="0 0 600 320"><defs><path id="c1" d="M600 0V250Q500 290 430 215T300 110Q240 50 190 0z"/><path id="c2" d="M600 0V160Q540 190 485 140T385 65Q350 28 315 0z"/></defs><use href="#c1" fill="#0d0826" opacity="0.35" x="6" y="8"/><use href="#c1" fill="#6c63c9"/><use href="#c2" fill="#0d0826" opacity="0.3" x="5" y="7"/><use href="#c2" fill="#8b7fd8"/></svg>
-<svg id="wv" viewBox="0 0 1440 220" preserveAspectRatio="none"><defs><path id="w1" d="M0 60Q240 10 480 60T960 50T1440 30V220H0z"/><path id="w2" d="M0 110Q300 60 600 110T1200 100T1440 90V220H0z"/><path id="w3" d="M0 160Q360 120 720 160T1440 150V220H0z"/></defs><use href="#w1" fill="#0d0826" opacity="0.3" x="0" y="-7"/><use href="#w1" fill="#4a3fa0"/><use href="#w2" fill="#0d0826" opacity="0.3" x="0" y="-7"/><use href="#w2" fill="#5b52b8"/><use href="#w3" fill="#0d0826" opacity="0.3" x="0" y="-7"/><use href="#w3" fill="#6c63c9"/></svg>
 <svg width="0" height="0" style="position:absolute"><defs><pattern id="wp" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.4" fill="#fff6e3"/><path d="M11 9l1 2.6 2.6 1-2.6 1-1 2.6-1-2.6-2.6-1 2.6-1z" fill="#fff6e3"/></pattern>
 <symbol id="cld" viewBox="0 0 120 60"><path d="M10 55q-8-22 20-24q6-24 34-14q22-14 38 6q22 2 20 32z" fill="#8b7fd8"/></symbol>
-<symbol id="st4" viewBox="0 0 24 24"><path d="M12 0l3 9 9 3-9 3-3 9-3-9-9-3 9-3z" fill="#f5efe0"/></symbol>
+<symbol id="cld2" viewBox="0 0 120 60"><path d="M10 55q-8-22 20-24q6-24 34-14q22-14 38 6q22 2 20 32z" fill="#ffe3da"/></symbol><symbol id="st4" viewBox="0 0 24 24"><path d="M12 0l3 9 9 3-9 3-3 9-3-9-9-3 9-3z" fill="#f5efe0"/></symbol>
 <symbol id="rg" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="none" stroke="#a89cf0" stroke-width="3"/></symbol>
 <symbol id="fw" viewBox="0 0 40 40"><g fill="#f08a9b"><circle cx="20" cy="9" r="8"/><circle cx="31" cy="17" r="8"/><circle cx="27" cy="30" r="8"/><circle cx="13" cy="30" r="8"/><circle cx="9" cy="17" r="8"/></g><circle cx="20" cy="20" r="5" fill="#f2c46d"/></symbol>
 <symbol id="sh" viewBox="0 0 40 40"><polygon points="4,8 34,2 38,30 12,38" fill="#a89cf0"/></symbol>
 <symbol id="lt" viewBox="0 0 40 90"><line x1="20" y1="0" x2="20" y2="28" stroke="#d9d2ff" stroke-width="2"/><rect x="14" y="26" width="12" height="6" fill="#8b7fd8"/><rect x="7" y="32" width="26" height="30" rx="11" fill="#f2c46d"/><line x1="20" y1="62" x2="20" y2="86" stroke="#f08a9b" stroke-width="3"/></symbol></defs></svg>
-<header><a class="logo" href="#/">FRAGMENTS</a><input id="q" placeholder="Search maps…" aria-label="Search maps"><span id="auth"></span></header>
+<header><a class="logo" href="#/">FRAGMENTS</a><input id="q" placeholder="Search…" aria-label="Search maps"><span id="auth"></span></header>
 <main id="app"></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
 <script>
 const C=window.FRAGMENTS_CONFIG||{},$=s=>document.querySelector(s),app=$("#app");
 const h=(t,a={},...k)=>{const e=document.createElement(t);for(const x in a){x.startsWith("on")?e[x]=a[x]:x=="class"?e.className=a[x]:e.setAttribute(x,a[x])}e.append(...k.flat().filter(v=>v!=null&&v!==false));return e};
-const mount=(...k)=>{app.replaceChildren(...k)};
+const mount=(...k)=>{app.replaceChildren(...k.flat().filter(v=>v!=null&&v!==false))};
 if(!C.url||C.url.startsWith("YOUR")){mount(h("h2",{},"Almost there"),h("p",{},"Fragments needs its database. Run schema.sql in Supabase, then paste your project URL and anon key into config.js."));throw 0}
 const sb=supabase.createClient(C.url,C.key);let user=null,T={x:40,y:90,k:1};
 const LP=()=>{try{return JSON.parse(localStorage.getItem("fr_p")||"{}")}catch(e){return{}}},SP=o=>{try{localStorage.setItem("fr_p",JSON.stringify(o))}catch(e){}},NL=()=>{try{return JSON.parse(localStorage.getItem("fr_n")||"{}")}catch(e){return{}}};
@@ -98,7 +114,7 @@ async function home(){const q=$("#q").value.trim();
    sbar=h("div",{},h("div",{class:"sb"},h("span",{},dn.length+" fragments completed"),h("span",{},"~"+Math.round(min/6)/10+" h studied"),h("span",{},k+"-day streak")),l&&h("a",{class:"card",href:"#/map/"+l.map_id},h("small",{},"Resume"),h("br"),h("b",{},l.maps?l.maps.title:"Map"),h("br"),h("small",{},"Last: "+l.title)))}}
  const card=m=>h("a",{class:"card",href:"#/map/"+m.id},h("b",{},m.title),h("br"),h("small",{},(m.category||"General")+(m.is_public?"":" · private")),h("p",{},m.description||""));
  const mine=(data||[]).filter(m=>user&&m.owner==user.id),pub=(data||[]).filter(m=>m.is_public&&!(user&&m.owner==user.id));
- mount(hero(),h("a",{id:"maps"}),
+ mount(hero(),mission(),h("a",{id:"maps"}),
   sbar,user&&h("button",{class:"on",onclick:newMap},"+ New map"),
   user&&h("h2",{},"My maps"),user&&h("div",{class:"grid"},mine.map(card),!mine.length&&h("small",{},"No maps yet.")),
   h("h2",{},"Public maps"),h("div",{class:"grid"},pub.map(card),!pub.length&&h("small",{},"Nothing public yet.")))}
@@ -200,16 +216,34 @@ const gift=an=>{const S=40,o=40,P=(i,j)=>{const e=i%3==0||j%3==0;return[o+i*S+(e
  for(let i=0;i<3;i++)for(let j=0;j<3;j++){if((i+j)%2){add(P(i,j),P(i+1,j),P(i+1,j+1));add(P(i,j),P(i+1,j+1),P(i,j+1))}else{add(P(i,j),P(i+1,j),P(i,j+1));add(P(i+1,j),P(i+1,j+1),P(i,j+1))}}
  return r+`<rect x="40" y="40" width="120" height="120" fill="url(#wp)" opacity=".5"${an?' class="wpt" style="--o:.5"':""}/><rect x="93" y="40" width="14" height="120" fill="#f2c46d"${an?' class="rv"':""}/><rect x="40" y="93" width="120" height="14" fill="#f2c46d"${an?' class="rh"':""}/><g${an?' class="bw"':""} fill="none" stroke="#f2c46d" stroke-width="7"><ellipse cx="82" cy="30" rx="18" ry="9" transform="rotate(-25 82 30)"/><ellipse cx="118" cy="30" rx="18" ry="9" transform="rotate(25 118 30)"/><circle cx="100" cy="36" r="6" fill="#f2c46d" stroke="none"/></g>`};
 const ST=(x,y,w=22,c)=>`<use href="#st4" x="${x}" y="${y}" width="${w}" height="${w}"/>`;
-const moon=()=>{const e=h("div",{class:"moon"});e.innerHTML=`<svg viewBox="0 0 300 300"><circle cx="156" cy="158" r="140" fill="#0d0826" opacity=".35"/><circle cx="150" cy="150" r="140" fill="#4a3fa0"/><circle cx="150" cy="150" r="112" fill="none" stroke="#f5efe0" stroke-opacity=".4" stroke-width="2" stroke-dasharray="2 8"/><circle cx="150" cy="150" r="84" fill="#fff6e3"/><circle cx="118" cy="126" r="13" fill="#f0e4c4"/><circle cx="182" cy="112" r="8" fill="#f0e4c4"/><circle cx="196" cy="150" r="10" fill="#f0e4c4"/>
-<g fill="#4a3fa0"><ellipse cx="138" cy="196" rx="30" ry="20"/><circle cx="165" cy="176" r="13"/><ellipse cx="163" cy="150" rx="5" ry="18" transform="rotate(-8 163 150)"/><ellipse cx="176" cy="151" rx="5" ry="18" transform="rotate(12 176 151)"/><circle cx="106" cy="198" r="7"/></g>
-<use href="#cld" x="8" y="214" width="110" height="55"/><use href="#cld" x="190" y="58" width="90" height="45"/>${ST(40,48)}${ST(250,160,16)}${ST(60,160,12)}<use href="#fw" x="236" y="214" width="34" height="34"/><use href="#fw" x="30" y="108" width="22" height="22"/><use href="#lt" x="228" y="0" width="30" height="68"/></svg>`;return e};
-const hero=()=>h("section",{class:"hero"},h("div",{},h("small",{},"STUDY"),h("h1",{},"piece by piece"),h("p",{},"Every file is a fragment. Every fragment you finish brings the whole picture together."),h("a",{class:"btn",href:"#maps"},"Explore maps")),moon());
+const go=e=>{e.preventDefault();$("#maps").scrollIntoView({behavior:mq.matches?"auto":"smooth"})};
+const hero=()=>h("section",{class:"s h0"},h("h1",{},"FRAGMENTS"),h("p",{},"pieces of a bigger picture"),h("a",{class:"btn",href:"#/",onclick:go},"Explore maps"),h("div",{class:"cue"},"↓"));
+const mission=()=>h("section",{class:"s"},h("div",{class:"tx"},h("h2",{},"Study, piece by piece."),h("p",{},"Fragments turns a whole course into a map. Each node is a real file you can download, study in your own app, then come back and collect."),h("a",{class:"btn",href:"#/",onclick:go},"Start exploring")),
+ h("div",{class:"steps"},...[["1","Open a map","See the whole course at a glance."],["2","Download a fragment","PDF, slides, worksheets: real files."],["3","Collect it","Watch the map light up as you finish."]].map(([n,t,d])=>h("div",{class:"card"},h("b",{},n),h("div",{},t),h("small",{},d)))));
 $("header .logo").insertAdjacentHTML("afterbegin",`<svg viewBox="26 18 148 148" width="34" height="34">${gift(0)}</svg>`);
 const KS=[["cld",120,60],["st4",24,24],["fw",40,40],["rg",40,40],["sh",40,40],["st4",24,24]],fl=h("div",{id:"fl","aria-hidden":"true"}),rn=(a,b)=>a+Math.random()*(b-a);
-fl.innerHTML=Array.from({length:weak?8:16},(_,i)=>{const[id,w,hh]=KS[i%6],sz=w>100?rn(70,130):rn(14,40),dp=rn(.5,1);return`<svg class="fi" viewBox="0 0 ${w} ${hh}" style="left:${rn(0,95)|0}%;top:${rn(5,85)|0}%;width:${sz|0}px;opacity:${dp*.7};--d:${(22-dp*10)|0}s;--a:${rn(0,40)|0}deg"><use href="#${id}" width="${w}" height="${hh}"${id=="st4"?' class="tw"':""}/></svg>`}).join("")+`<svg class="ln" viewBox="0 0 40 90" style="left:5%;width:34px"><use href="#lt" width="40" height="90"/></svg>`+(weak?"":`<svg class="ln" viewBox="0 0 40 90" style="left:90%;width:28px;animation-delay:-2s"><use href="#lt" width="40" height="90"/></svg>`);
+fl.innerHTML=Array.from({length:weak?5:9},(_,i)=>{const[id,w,hh]=KS[i%6],sz=w>100?rn(70,130):rn(14,40),dp=rn(.5,1);return`<svg class="fi" viewBox="0 0 ${w} ${hh}" style="left:${rn(0,95)|0}%;top:${rn(5,85)|0}%;width:${sz|0}px;opacity:${dp*.7};--d:${(22-dp*10)|0}s;--a:${rn(0,40)|0}deg"><use href="#${id}" width="${w}" height="${hh}"${id=="st4"?' class="tw"':""}/></svg>`}).join("")+`<svg class="ln" viewBox="0 0 40 90" style="left:62%;width:30px"><use href="#lt" width="40" height="90"/></svg>`+(weak?"":`<svg class="ln" viewBox="0 0 40 90" style="left:90%;width:28px;animation-delay:-2s"><use href="#lt" width="40" height="90"/></svg>`);
 document.body.prepend(fl);document.addEventListener("visibilitychange",()=>document.body.classList.toggle("pz",document.hidden));
 try{if(!sessionStorage.getItem("fr_i")){sessionStorage.setItem("fr_i",1);const I=h("div",{id:"intro"});
  I.innerHTML=`<svg viewBox="26 18 148 148" width="230" height="230">${gift(1)}</svg><b>FRAGMENTS</b><i>pieces of a bigger picture</i>`;
  document.body.append(I);const out=()=>{I.classList.add("x");setTimeout(()=>I.remove(),600)};I.onclick=out;setTimeout(out,mq.matches?900:5200)}}catch(e){}
+const PS=(d,f,x=6,y=-9)=>`<path d="${d}" fill="#0d0826" opacity=".28" transform="translate(${x} ${y})"/><path d="${d}" fill="${f}"/>`;
+const pines=(n,y,c,hh)=>{let r="";for(let i=0;i<n;i++){const x=i*1440/n+rn(0,50),t=hh*rn(.7,1.3);r+=`<path d="M${x|0} ${y}l${(t*.28)|0} ${-t|0}l${(t*.28)|0} ${t|0}z" fill="${c}"/>`}return r};
+const lay=(sp,ht,body)=>`<svg class="ly mt" data-s="${sp}" style="height:${ht}vh" viewBox="0 0 1440 400" preserveAspectRatio="none">${body}</svg>`;
+const cap="M360 120l-26 34 18-8 12 12 10-10 16 8z M880 130l-24 32 16-8 12 12 10-10 14 8z M600 150l-20 26 14-6 10 10 8-8 10 6z";
+const sc=h("div",{id:"scene","aria-hidden":"true"});
+sc.innerHTML=`<div id="sky" data-s=".5"></div>
+<svg id="stars" class="ly" data-s=".08">${Array.from({length:weak?35:70},()=>`<circle cx="${rn(0,100).toFixed(1)}%" cy="${rn(0,75).toFixed(1)}%" r="${rn(.6,1.7).toFixed(1)}" fill="#f5efe0"/>`).join("")}</svg>
+<div class="ly moonL" data-s=".2"><svg viewBox="0 0 200 200"><circle cx="105" cy="107" r="62" fill="#0d0826" opacity=".3"/><circle cx="100" cy="100" r="92" fill="none" stroke="#f5efe0" stroke-opacity=".45" stroke-width="2" stroke-dasharray="2 8"/><circle cx="100" cy="100" r="62" fill="#fff6e3"/><circle cx="76" cy="82" r="9" fill="#f0e4c4"/><circle cx="122" cy="72" r="6" fill="#f0e4c4"/><circle cx="130" cy="108" r="7" fill="#f0e4c4"/><g fill="#4a3fa0" transform="translate(-11 -11) scale(.74)"><ellipse cx="138" cy="196" rx="30" ry="20"/><circle cx="165" cy="176" r="13"/><ellipse cx="163" cy="150" rx="5" ry="18" transform="rotate(-8 163 150)"/><ellipse cx="176" cy="151" rx="5" ry="18" transform="rotate(12 176 151)"/><circle cx="106" cy="198" r="7"/></g></svg></div>
+${lay(.05,22,PS("M0 160Q360 110 720 160T1440 150V400H0z","#241b52",0,-8))}
+<div class="ly" data-s=".22" style="top:0;height:100%">${Array.from({length:weak?2:4},(_,i)=>`<svg class="cl" viewBox="0 0 120 60" style="top:${16+i*13}vh;width:${rn(100,190)|0}px;--d:${rn(70,110)|0}s;animation-delay:-${rn(0,80)|0}s;opacity:${rn(.6,.95).toFixed(2)}"><use href="#cld2" width="120" height="60"/></svg>`).join("")}</div>
+${weak?"":lay(.15,58,PS("M0 400V250L120 170L230 240L360 120L470 230L600 150L740 250L880 130L1010 235L1140 160L1280 245L1440 180V400z","#b79be0")+`<path d="${cap}" fill="#fff6e3"/>`)}
+${lay(.3,48,PS("M0 400V280L150 200L260 270L420 170L560 280L700 220L860 290L1000 190L1150 280L1300 210L1440 270V400z","#8a6dd0"))}
+${lay(.5,38,PS("M0 400V300Q200 230 400 290T800 280T1200 270T1440 290V400z","#5b52b8")+pines(weak?8:14,300,"#3f3590",34))}
+${lay(.75,26,PS("M0 400V330Q240 290 480 330T960 320T1440 310V400z","#3b3280")+pines(weak?7:12,330,"#2a2066",44))}`;
+document.body.prepend(sc);
+const M=$("main"),LY=[...sc.querySelectorAll("[data-s]")].map(e=>[e,+e.dataset.s]),stars=$("#stars");let tk=0;
+const upd=()=>{tk=0;const y=M.scrollTop;LY.forEach(([e,k])=>e.style.transform=`translate3d(0,${(-y*k).toFixed(1)}px,0)`);$("header").classList.toggle("sc",y>40);stars.style.opacity=Math.min(1,y/(innerHeight*.7)).toFixed(2)};
+if(!mq.matches)M.addEventListener("scroll",()=>{if(!tk){tk=1;requestAnimationFrame(upd)}},{passive:true});upd();
 route();
 </script></body></html>
