@@ -49,8 +49,25 @@ svg path.prereq{stroke:var(--gd)!important;stroke-dasharray:7 5}svg path.related
 @media(max-width:700px){#panel{top:auto;max-height:70%;border-left:0;border-top:3px solid var(--gd);transform:translateY(105%)}}
 .row{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.sb{display:flex;gap:18px;flex-wrap:wrap;color:var(--gd);margin:10px 0}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-iteration-count:1!important;transition:none!important}}
+#cn{position:fixed;top:0;right:0;width:48vw;max-width:620px;z-index:0;pointer-events:none}#wv{height:22vh}.mp #cn{display:none}
+.fi{position:fixed;pointer-events:none;z-index:0;opacity:.6;will-change:transform;animation:fl var(--d) ease-in-out infinite alternate}
+.tw{animation:tw 2.5s ease-in-out infinite alternate}@keyframes tw{to{opacity:.2}}
+.ln{position:fixed;top:0;z-index:0;pointer-events:none;transform-origin:50% 0;animation:sw 5s ease-in-out infinite alternate}@keyframes sw{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}.mp .ln,.mp .fi{display:none}
+.rv,.rh,.bw{transform-box:fill-box;transform-origin:center;animation-fill-mode:both;animation-timing-function:cubic-bezier(.2,.9,.3,1)}
+.rv{animation:sy .6s 2s}.rh{animation:sx .6s 2.1s}.bw{animation:pop .5s 2.6s}
+@keyframes sy{from{transform:scaleY(0)}}@keyframes sx{from{transform:scaleX(0)}}@keyframes pop{from{transform:scale(0);opacity:0}}
+.wpt{animation-delay:1.7s}#intro b{animation-delay:3s}#intro i{animation-delay:3.4s}
+.hero h1,.hero small,.hero p{text-shadow:3px 3px 0 rgba(10,6,40,.4)}
 </style></head><body>
-<svg id="wv" viewBox="0 0 1440 200" preserveAspectRatio="none"><path d="M0 90Q240 30 480 90T960 80T1440 60V200H0z" fill="#3b3280"/><path d="M0 130Q300 80 600 130T1200 120T1440 110V200H0z" fill="#2f2670"/><path d="M0 170Q360 130 720 170T1440 160V200H0z" fill="#241b52" opacity=".9"/></svg>
+<svg id="cn" viewBox="0 0 600 320"><defs><path id="c1" d="M600 0V250Q500 290 430 215T300 110Q240 50 190 0z"/><path id="c2" d="M600 0V160Q540 190 485 140T385 65Q350 28 315 0z"/></defs><use href="#c1" fill="#0d0826" opacity="0.35" x="6" y="8"/><use href="#c1" fill="#6c63c9"/><use href="#c2" fill="#0d0826" opacity="0.3" x="5" y="7"/><use href="#c2" fill="#8b7fd8"/></svg>
+<svg id="wv" viewBox="0 0 1440 220" preserveAspectRatio="none"><defs><path id="w1" d="M0 60Q240 10 480 60T960 50T1440 30V220H0z"/><path id="w2" d="M0 110Q300 60 600 110T1200 100T1440 90V220H0z"/><path id="w3" d="M0 160Q360 120 720 160T1440 150V220H0z"/></defs><use href="#w1" fill="#0d0826" opacity="0.3" x="0" y="-7"/><use href="#w1" fill="#4a3fa0"/><use href="#w2" fill="#0d0826" opacity="0.3" x="0" y="-7"/><use href="#w2" fill="#5b52b8"/><use href="#w3" fill="#0d0826" opacity="0.3" x="0" y="-7"/><use href="#w3" fill="#6c63c9"/></svg>
+<svg width="0" height="0" style="position:absolute"><defs><pattern id="wp" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.4" fill="#fff6e3"/><path d="M11 9l1 2.6 2.6 1-2.6 1-1 2.6-1-2.6-2.6-1 2.6-1z" fill="#fff6e3"/></pattern>
+<symbol id="cld" viewBox="0 0 120 60"><path d="M10 55q-8-22 20-24q6-24 34-14q22-14 38 6q22 2 20 32z" fill="#8b7fd8"/></symbol>
+<symbol id="st4" viewBox="0 0 24 24"><path d="M12 0l3 9 9 3-9 3-3 9-3-9-9-3 9-3z" fill="#f5efe0"/></symbol>
+<symbol id="rg" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="none" stroke="#a89cf0" stroke-width="3"/></symbol>
+<symbol id="fw" viewBox="0 0 40 40"><g fill="#f08a9b"><circle cx="20" cy="9" r="8"/><circle cx="31" cy="17" r="8"/><circle cx="27" cy="30" r="8"/><circle cx="13" cy="30" r="8"/><circle cx="9" cy="17" r="8"/></g><circle cx="20" cy="20" r="5" fill="#f2c46d"/></symbol>
+<symbol id="sh" viewBox="0 0 40 40"><polygon points="4,8 34,2 38,30 12,38" fill="#a89cf0"/></symbol>
+<symbol id="lt" viewBox="0 0 40 90"><line x1="20" y1="0" x2="20" y2="28" stroke="#d9d2ff" stroke-width="2"/><rect x="14" y="26" width="12" height="6" fill="#8b7fd8"/><rect x="7" y="32" width="26" height="30" rx="11" fill="#f2c46d"/><line x1="20" y1="62" x2="20" y2="86" stroke="#f08a9b" stroke-width="3"/></symbol></defs></svg>
 <header><a class="logo" href="#/">FRAGMENTS</a><input id="q" placeholder="Search maps…" aria-label="Search maps"><span id="auth"></span></header>
 <main id="app"></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -177,18 +194,22 @@ async function view(id){
  vp.onwheel=e=>{e.preventDefault();zoom(e.deltaY<0?1.1:1/1.1,e.clientX,e.clientY)};
  apply();draw();}
 const mq=matchMedia("(prefers-reduced-motion:reduce)"),weak=(navigator.hardwareConcurrency||4)<=4||(navigator.deviceMemory||4)<=2;
-const PC=["#8b7fd8","#6c63c9","#a89cf0","#5b52b8","#f08a9b","#f2c46d"];
-const shards=(R,cols,an)=>{const n=8,pt=(i,r,j=0)=>{const a=(i%n)/n*6.2832+j;return(100+r*Math.cos(a)).toFixed(1)+","+(100+r*Math.sin(a)).toFixed(1)};let o="",k=0;
- const add=p=>{o+=`<polygon points="${p}" fill="${cols[k%cols.length]}"${an?` class="pc" style="--tx:${(Math.random()*360-180)|0}px;--ty:${(Math.random()*360-180)|0}px;--r:${(Math.random()*240-120)|0}deg;--dl:${k*55}ms"`:""}/>`;k++};
- for(let i=0;i<n;i++){add(`${pt(i,R*.5,.12)} ${pt(i+1,R*.5,.12)} ${pt(i+1,R)} ${pt(i,R)}`);add(`100,100 ${pt(i,R*.5,.12)} ${pt(i+1,R*.5,.12)}`)}return o};
-const star=(x,y,c="#fff")=>`<path d="M${x} ${y}l3 8 8 3-8 3-3 8-3-8-8-3 8-3z" fill="${c}"/>`;
-const moon=()=>{const e=h("div",{class:"moon"});e.innerHTML=`<svg viewBox="0 0 300 300"><circle cx="150" cy="150" r="140" fill="#4a3fa0"/><g transform="translate(50 50)">${shards(80,["#fff6e3","#f6ecd2","#fbf1da"])}</g><path d="M10 250q10-34 44-22q20-26 52-4q34-6 34 26z" fill="#3b3280"/><path d="M190 60q8-24 36-16q16-18 40-2q24-2 24 18z" fill="#3b3280"/>${star(40,50)}${star(255,150)}${star(70,170,"#f2c46d")}<line x1="235" y1="0" x2="235" y2="46" stroke="#d9d2ff"/><polygon points="235,46 246,66 235,88 224,66" fill="#f2c46d"/></svg>`;return e};
+const PC=["#6c63c9","#8b7fd8","#a89cf0","#5b52b8","#7a70d6","#c4bcff","#f08a9b"];
+const gift=an=>{const S=40,o=40,P=(i,j)=>{const e=i%3==0||j%3==0;return[o+i*S+(e?0:Math.sin(i*7+j*3)*9),o+j*S+(e?0:Math.cos(i*5+j*9)*9)].map(v=>v.toFixed(1)).join(",")};let r="",k=0;
+ const add=(a,b,c)=>{r+=`<polygon points="${a} ${b} ${c}" fill="${PC[(k*3+(k>>2))%7]}"${an?` class="pc" style="--tx:${(Math.random()*360-180)|0}px;--ty:${(Math.random()*360-180)|0}px;--r:${(Math.random()*240-120)|0}deg;--dl:${k*45}ms"`:""}/>`;k++};
+ for(let i=0;i<3;i++)for(let j=0;j<3;j++){if((i+j)%2){add(P(i,j),P(i+1,j),P(i+1,j+1));add(P(i,j),P(i+1,j+1),P(i,j+1))}else{add(P(i,j),P(i+1,j),P(i,j+1));add(P(i+1,j),P(i+1,j+1),P(i,j+1))}}
+ return r+`<rect x="40" y="40" width="120" height="120" fill="url(#wp)" opacity=".5"${an?' class="wpt" style="--o:.5"':""}/><rect x="93" y="40" width="14" height="120" fill="#f2c46d"${an?' class="rv"':""}/><rect x="40" y="93" width="120" height="14" fill="#f2c46d"${an?' class="rh"':""}/><g${an?' class="bw"':""} fill="none" stroke="#f2c46d" stroke-width="7"><ellipse cx="82" cy="30" rx="18" ry="9" transform="rotate(-25 82 30)"/><ellipse cx="118" cy="30" rx="18" ry="9" transform="rotate(25 118 30)"/><circle cx="100" cy="36" r="6" fill="#f2c46d" stroke="none"/></g>`};
+const ST=(x,y,w=22,c)=>`<use href="#st4" x="${x}" y="${y}" width="${w}" height="${w}"/>`;
+const moon=()=>{const e=h("div",{class:"moon"});e.innerHTML=`<svg viewBox="0 0 300 300"><circle cx="156" cy="158" r="140" fill="#0d0826" opacity=".35"/><circle cx="150" cy="150" r="140" fill="#4a3fa0"/><circle cx="150" cy="150" r="112" fill="none" stroke="#f5efe0" stroke-opacity=".4" stroke-width="2" stroke-dasharray="2 8"/><circle cx="150" cy="150" r="84" fill="#fff6e3"/><circle cx="118" cy="126" r="13" fill="#f0e4c4"/><circle cx="182" cy="112" r="8" fill="#f0e4c4"/><circle cx="196" cy="150" r="10" fill="#f0e4c4"/>
+<g fill="#4a3fa0"><ellipse cx="138" cy="196" rx="30" ry="20"/><circle cx="165" cy="176" r="13"/><ellipse cx="163" cy="150" rx="5" ry="18" transform="rotate(-8 163 150)"/><ellipse cx="176" cy="151" rx="5" ry="18" transform="rotate(12 176 151)"/><circle cx="106" cy="198" r="7"/></g>
+<use href="#cld" x="8" y="214" width="110" height="55"/><use href="#cld" x="190" y="58" width="90" height="45"/>${ST(40,48)}${ST(250,160,16)}${ST(60,160,12)}<use href="#fw" x="236" y="214" width="34" height="34"/><use href="#fw" x="30" y="108" width="22" height="22"/><use href="#lt" x="228" y="0" width="30" height="68"/></svg>`;return e};
 const hero=()=>h("section",{class:"hero"},h("div",{},h("small",{},"STUDY"),h("h1",{},"piece by piece"),h("p",{},"Every file is a fragment. Every fragment you finish brings the whole picture together."),h("a",{class:"btn",href:"#maps"},"Explore maps")),moon());
-$("header .logo").insertAdjacentHTML("afterbegin",`<svg viewBox="0 0 200 200" width="30" height="30">${shards(95,PC)}</svg>`);
-const fl=h("div",{id:"fl","aria-hidden":"true"});for(let i=0;i<(weak?5:11);i++){const r=()=>(Math.random()*40+5|0),e=h("i");e.style.cssText=`left:${Math.random()*100}%;top:${Math.random()*100}%;width:${30+Math.random()*60}px;height:${30+Math.random()*60}px;background:${PC[i%6]};--d:${14+Math.random()*14}s;--a:${Math.random()*360|0}deg;clip-path:polygon(${r()}% 0,100% ${r()}%,${100-r()}% 100%,0 ${100-r()}%)`;fl.append(e)}
+$("header .logo").insertAdjacentHTML("afterbegin",`<svg viewBox="26 18 148 148" width="34" height="34">${gift(0)}</svg>`);
+const KS=[["cld",120,60],["st4",24,24],["fw",40,40],["rg",40,40],["sh",40,40],["st4",24,24]],fl=h("div",{id:"fl","aria-hidden":"true"}),rn=(a,b)=>a+Math.random()*(b-a);
+fl.innerHTML=Array.from({length:weak?8:16},(_,i)=>{const[id,w,hh]=KS[i%6],sz=w>100?rn(70,130):rn(14,40),dp=rn(.5,1);return`<svg class="fi" viewBox="0 0 ${w} ${hh}" style="left:${rn(0,95)|0}%;top:${rn(5,85)|0}%;width:${sz|0}px;opacity:${dp*.7};--d:${(22-dp*10)|0}s;--a:${rn(0,40)|0}deg"><use href="#${id}" width="${w}" height="${hh}"${id=="st4"?' class="tw"':""}/></svg>`}).join("")+`<svg class="ln" viewBox="0 0 40 90" style="left:5%;width:34px"><use href="#lt" width="40" height="90"/></svg>`+(weak?"":`<svg class="ln" viewBox="0 0 40 90" style="left:90%;width:28px;animation-delay:-2s"><use href="#lt" width="40" height="90"/></svg>`);
 document.body.prepend(fl);document.addEventListener("visibilitychange",()=>document.body.classList.toggle("pz",document.hidden));
 try{if(!sessionStorage.getItem("fr_i")){sessionStorage.setItem("fr_i",1);const I=h("div",{id:"intro"});
- I.innerHTML=`<svg viewBox="0 0 200 200" width="200" height="200"><defs><pattern id="wp" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.3" fill="#fff6e3"/><path d="M10 9l1 2.4 2.4 1-2.4 1-1 2.4-1-2.4-2.4-1 2.4-1z" fill="#fff6e3"/></pattern></defs>${shards(92,PC,1)}<circle cx="100" cy="100" r="92" fill="url(#wp)" class="wpt" style="--o:.5"/></svg><b>FRAGMENTS</b><i>pieces of a bigger picture</i>`;
- document.body.append(I);const out=()=>{I.classList.add("x");setTimeout(()=>I.remove(),600)};I.onclick=out;setTimeout(out,mq.matches?900:3400)}}catch(e){}
+ I.innerHTML=`<svg viewBox="26 18 148 148" width="230" height="230">${gift(1)}</svg><b>FRAGMENTS</b><i>pieces of a bigger picture</i>`;
+ document.body.append(I);const out=()=>{I.classList.add("x");setTimeout(()=>I.remove(),600)};I.onclick=out;setTimeout(out,mq.matches?900:5200)}}catch(e){}
 route();
 </script></body></html>
