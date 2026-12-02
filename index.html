@@ -36,8 +36,9 @@ svg{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}svg path
 #panel input,#panel textarea,#panel select{width:100%}#panel a,#panel .f{display:block;margin:6px 0;color:var(--ice)}
 @media(max-width:700px){#panel{top:auto;max-height:70%;border-left:0;border-top:1px solid var(--am);transform:translateY(105%)}}
 .row{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.on{background:var(--am);color:#1a0a2e;font-weight:600}
+#st{position:fixed;inset:0;pointer-events:none}#mm{position:absolute;right:12px;bottom:12px;width:160px;height:110px;z-index:3;background:rgba(5,6,15,.75);border:1px solid var(--ln);border-radius:10px}.sb{display:flex;gap:18px;flex-wrap:wrap;color:var(--am);margin:10px 0}svg path.prereq{stroke:var(--am);stroke-dasharray:6 4}svg path.related{stroke:var(--ice);stroke-dasharray:2 4}
 </style></head><body>
-<div class="bh"><i></i></div>
+<canvas id="st"></canvas><div class="bh"><i></i></div>
 <header><a class="logo" href="#/">FRAGMENTS</a><input id="q" placeholder="Search maps…" aria-label="Search maps"><span id="auth"></span></header>
 <main id="app"></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -56,55 +57,72 @@ async function route(){const s=(await sb.auth.getSession()).data.session;user=s?
  const [,r,id]=location.hash.split("/");if(r=="map")return view(id);if(r=="auth")return authView();home()}
 addEventListener("hashchange",route);sb.auth.onAuthStateChange(()=>route());$("#q").oninput=()=>{if(!location.hash.includes("map"))home()};
 function authView(){const e=h("input",{type:"email",placeholder:"Email"}),p=h("input",{type:"password",placeholder:"Password (6+ chars)"});
- const go=async up=>{const f=up?sb.auth.signUp:sb.auth.signInWithPassword,{error}=await f.call(sb.auth,{email:e.value,password:p.value});if(error)return err(error);up&&alert("Check your email if confirmation is required.");location.hash="#/"};
+ const go=async up=>{if(!e.value||!p.value)return alert('Enter email and password first.');const f=up?sb.auth.signUp:sb.auth.signInWithPassword,{error}=await f.call(sb.auth,{email:e.value,password:p.value});if(error)return err(error);up&&alert("Check your email if confirmation is required.");location.hash="#/"};
  mount(h("h2",{},"Sign in"),h("div",{class:"row",style:"flex-direction:column;max-width:320px"},e,p,h("button",{class:"on",onclick:()=>go(0)},"Sign in"),h("button",{onclick:()=>go(1)},"Create account")))}
 async function home(){const q=$("#q").value.trim();
- let a=sb.from("maps").select("*").order("created_at",{ascending:false});if(q)a=a.ilike("title","%"+q+"%");
+ let a=sb.from("maps").select("*").order("created_at",{ascending:false});if(q){const z=q.replace(/[,()%]/g," ");a=a.or("title.ilike.%"+z+"%,category.ilike.%"+z+"%,description.ilike.%"+z+"%")}
  const {data,error}=await a;if(error)return err(error);
+ let sbar=null;if(user){const {data:pg}=await sb.from("progress").select("status,updated_at,nodes(title,minutes,map_id,maps(title))").order("updated_at",{ascending:false});
+  if(pg&&pg.length){const days=new Set(pg.map(p=>p.updated_at.slice(0,10)));let k=0,d=new Date();if(!days.has(d.toISOString().slice(0,10)))d.setDate(d.getDate()-1);while(days.has(d.toISOString().slice(0,10))){k++;d.setDate(d.getDate()-1)}
+   const dn=pg.filter(p=>p.status=="done"),min=dn.reduce((a,p)=>a+(p.nodes?p.nodes.minutes||0:0),0),l=pg[0].nodes;
+   sbar=h("div",{},h("div",{class:"sb"},h("span",{},dn.length+" fragments completed"),h("span",{},"~"+Math.round(min/6)/10+" h studied"),h("span",{},k+"-day streak")),l&&h("a",{class:"card",href:"#/map/"+l.map_id},h("small",{},"Resume"),h("br"),h("b",{},l.maps?l.maps.title:"Map"),h("br"),h("small",{},"Last: "+l.title)))}}
  const card=m=>h("a",{class:"card",href:"#/map/"+m.id},h("b",{},m.title),h("br"),h("small",{},(m.category||"General")+(m.is_public?"":" · private")),h("p",{},m.description||""));
  const mine=(data||[]).filter(m=>user&&m.owner==user.id),pub=(data||[]).filter(m=>m.is_public&&!(user&&m.owner==user.id));
  mount(h("h1",{},"Study the cosmos, one fragment at a time"),
-  user&&h("button",{class:"on",onclick:newMap},"+ New map"),
+  sbar,user&&h("button",{class:"on",onclick:newMap},"+ New map"),
   user&&h("h2",{},"My maps"),user&&h("div",{class:"grid"},mine.map(card),!mine.length&&h("small",{},"No maps yet.")),
   h("h2",{},"Public maps"),h("div",{class:"grid"},pub.map(card),!pub.length&&h("small",{},"Nothing public yet.")))}
 async function newMap(){const t=prompt("Map title?");if(!t)return;
  const {data:m,error}=await sb.from("maps").insert({title:t}).select().single();if(error)return err(error);
  await sb.from("nodes").insert({map_id:m.id,title:t});location.hash="#/map/"+m.id}
 async function view(id){
- const [a,b]=await Promise.all([sb.from("maps").select("*").eq("id",id).single(),sb.from("nodes").select("*,files(*)").eq("map_id",id).order("pos")]);
+ const [a,b,c]=await Promise.all([sb.from("maps").select("*").eq("id",id).single(),sb.from("nodes").select("*,files(*)").eq("map_id",id).order("pos"),sb.from("edges").select("*").eq("map_id",id)]);
  if(a.error||b.error)return err(a.error||b.error);
- const m=a.data,ns=b.data,own=user&&m.owner==user.id;let st={},edit=false,col=new Set(),sel=null,hit="",flt="all";
+ const m=a.data,ns=b.data,ed=c.data||[],own=user&&m.owner==user.id;let PM={},st={},edit=false,col=new Set(),sel=null,hit="",flt="all";
  if(user){const {data}=await sb.from("progress").select("*").in("node_id",ns.map(n=>n.id));(data||[]).forEach(p=>st[p.node_id]=p.status)}
  const by={},ids=new Set(ns.map(n=>n.id)),roots=[];ns.forEach(n=>{if(n.parent_id&&ids.has(n.parent_id))(by[n.parent_id]=by[n.parent_id]||[]).push(n);else roots.push(n)});
  const order=[];(function d(n){order.push(n);(by[n.id]||[]).forEach(d)})&&roots.forEach(function d(n){order.push(n);(by[n.id]||[]).forEach(d)});
  order.splice(0,order.length/1|0&&0);const seen=new Set(),ord=[];(function(){const f=n=>{if(seen.has(n.id))return;seen.add(n.id);ord.push(n);(by[n.id]||[]).forEach(f)};roots.forEach(f)})();
- const locked=n=>m.ordered&&!n.optional&&n.parent_id&&ids.has(n.parent_id)&&st[n.parent_id]!="done";
+ const locked=n=>m.ordered&&!n.optional&&((n.parent_id&&ids.has(n.parent_id)&&st[n.parent_id]!="done")||ed.some(e=>e.kind=="prereq"&&e.to_node==n.id&&st[e.from_node]!="done"));
  const leaves=n=>{const k=by[n.id]||[];return k.length?k.flatMap(leaves):[n]};
  const vp=h("div",{id:"vp"}),world=h("div",{id:"world"}),svg=h("div"),panel=h("aside",{id:"panel"}),tool=h("div",{class:"tool"}),stat=h("div",{class:"stat"});
- vp.append(world);mount(vp,tool,stat,panel);
- const apply=()=>world.style.transform=`translate(${T.x}px,${T.y}px) scale(${T.k})`;
+ const mm=h("canvas",{id:"mm",width:160,height:110,"aria-hidden":"true"});let MS=1,MO=[0,0];
+ vp.append(world);mount(vp,tool,stat,mm,panel);
+ function drawMM(){const g=mm.getContext("2d");g.clearRect(0,0,160,110);const P=Object.values(PM);if(!P.length)return;
+  const x0=Math.min(...P.map(p=>p[0])),y0=Math.min(...P.map(p=>p[1])),bw=Math.max(...P.map(p=>p[0]))+220-x0,bh=Math.max(...P.map(p=>p[1]))+52-y0;MS=Math.min(150/bw,100/bh);MO=[x0,y0];
+  ns.forEach(n=>{const p=PM[n.id];if(!p)return;g.fillStyle=st[n.id]=="done"?"#ffb36b":st[n.id]=="started"?"#8ec5ff":"#7b5cff";g.fillRect(5+(p[0]-x0)*MS,5+(p[1]-y0)*MS,Math.max(3,220*MS),Math.max(2,52*MS))});
+  g.strokeStyle="#fff";g.strokeRect(5+(-T.x/T.k-x0)*MS,5+(-T.y/T.k-y0)*MS,vp.clientWidth/T.k*MS,vp.clientHeight/T.k*MS)}
+ mm.onclick=e=>{const r=mm.getBoundingClientRect(),wx=(e.clientX-r.left-5)/MS+MO[0],wy=(e.clientY-r.top-5)/MS+MO[1];T.x=vp.clientWidth/2-wx*T.k;T.y=vp.clientHeight/2-wy*T.k;apply()};
+ function goTo(n){const p=PM[n.id]||[0,0];T.x=120-p[0]*T.k;T.y=200-p[1]*T.k;apply()}
+ const apply=()=>{world.style.transform=`translate(${T.x}px,${T.y}px) scale(${T.k})`;drawMM()};
  function draw(){world.replaceChildren();let row=0,vis=[];
   const go=(n,d)=>{n.d=d;vis.push(n);const k=(by[n.id]||[]).filter(()=>!col.has(n.id));if(!k.length)n.y=row++;else{k.forEach(c=>go(c,d+1));n.y=(k[0].y+k[k.length-1].y)/2}};
   roots.forEach(r=>go(r,0));
-  const W=260,H=70,ps=vis.map(n=>[n,n.d*W,n.y*H]);const pm={};ps.forEach(([n,x,y])=>pm[n.id]=[x,y]);
+  const W=260,H=70,ps=vis.map(n=>[n,n.px??n.d*W,n.py??n.y*H]);const pm={};ps.forEach(([n,x,y])=>pm[n.id]=[x,y]);PM=pm;
   const sv=document.createElementNS("http://www.w3.org/2000/svg","svg");let pth="";
-  ps.forEach(([n,x,y])=>{if(n.parent_id&&pm[n.parent_id]){const[px,py]=pm[n.parent_id];pth+=`<path d="M${px+220} ${py+26} C${px+250} ${py+26},${x-30} ${y+26},${x} ${y+26}"/>`}});sv.innerHTML=pth;world.append(sv);
+  ps.forEach(([n,x,y])=>{if(n.parent_id&&pm[n.parent_id]){const[px,py]=pm[n.parent_id];pth+=`<path d="M${px+220} ${py+26} C${px+250} ${py+26},${x-30} ${y+26},${x} ${y+26}"/>`}});ed.forEach(e=>{const A=pm[e.from_node],B=pm[e.to_node];if(A&&B)pth+=`<path class="${e.kind}" d="M${A[0]+220} ${A[1]+26} C${A[0]+260} ${A[1]+26},${B[0]-40} ${B[1]+26},${B[0]} ${B[1]+26}"/>`});sv.innerHTML=pth;world.append(sv);
   const nx=ord.find(n=>st[n.id]!="done"&&!n.optional&&!locked(n));
   ps.forEach(([n,x,y])=>{const s=st[n.id]||"",k=by[n.id]||[],l=leaves(n),dn=l.filter(z=>st[z.id]=="done").length;
    if(flt=="todo"&&s=="done"&&!k.length)return;if(flt=="done"&&s!="done"&&!k.length)return;
-   const b=h("button",{class:`n ${s} ${locked(n)?"locked":""} ${n.optional?"opt":""} ${nx&&nx.id==n.id?"next":""} ${hit&&n.title.toLowerCase().includes(hit)?"hit":""}`,style:`left:${x}px;top:${y}px`,onclick:()=>open(n),
+   const b=h("button",{class:`n ${s} ${locked(n)?"locked":""} ${n.optional?"opt":""} ${nx&&nx.id==n.id?"next":""} ${hit&&n.title.toLowerCase().includes(hit)?"hit":""}`,style:`left:${x}px;top:${y}px`,onpointerdown:ev=>{if(!edit)return;ev.stopPropagation();const sx=ev.clientX,sy=ev.clientY,ox=x,oy=y;let mv=0;b.setPointerCapture(ev.pointerId);
+     b.onpointermove=e=>{mv=1;n.px=Math.round(ox+(e.clientX-sx)/T.k);n.py=Math.round(oy+(e.clientY-sy)/T.k);b.style.left=n.px+"px";b.style.top=n.py+"px"};
+     b.onpointerup=async()=>{b.onpointermove=b.onpointerup=null;if(mv){err((await sb.from("nodes").update({px:n.px,py:n.py}).eq("id",n.id)).error);draw()}}},
+    onclick:()=>open(n),
     ondblclick:()=>{if(k.length){col.has(n.id)?col.delete(n.id):col.add(n.id);draw()}},"aria-label":n.title+" "+(s||"not started")},n.title,
     h("small",{},(k.length?dn+"/"+l.length+" done":(n.minutes||0)+" min · "+n.difficulty+(n.files.length?" · "+n.files.length+" file(s)":""))+(col.has(n.id)?" · collapsed":"")));
    world.append(b)});
   const req=ns.filter(n=>!n.optional),dn=req.filter(n=>st[n.id]=="done").length,ip=ns.filter(n=>st[n.id]=="started").length,rem=req.filter(n=>st[n.id]!="done").reduce((a,n)=>a+(n.minutes||0),0);
-  stat.textContent=`${dn}/${req.length} complete (${req.length?Math.round(dn/req.length*100):0}%) · ${ip} in progress · ~${Math.round(rem/60*10)/10} h left`;}
+  drawMM();stat.textContent=`${dn}/${req.length} complete (${req.length?Math.round(dn/req.length*100):0}%) · ${ip} in progress · ~${Math.round(rem/60*10)/10} h left`;}
  async function setSt(n,s){if(!user)return alert("Sign in to track progress.");
-  const r=s?await sb.from("progress").upsert({node_id:n.id,status:s}):await sb.from("progress").delete().eq("node_id",n.id);if(r.error)return err(r.error);
+  const r=s?await sb.from("progress").upsert({node_id:n.id,status:s,updated_at:new Date().toISOString()}):await sb.from("progress").delete().eq("node_id",n.id);if(r.error)return err(r.error);
   s?st[n.id]=s:delete st[n.id];draw();open(n)}
  async function open(n){sel=n;panel.className="o";const i=ord.indexOf(n),nav=d=>ord[i+d]&&open(ord[i+d]);
   const sig=async f=>{const {data,error}=await sb.storage.from("fragments").createSignedUrl(f.path,60,{download:f.name});if(error)return err(error);const a=h("a",{href:data.signedUrl,download:f.name});document.body.append(a);a.click();a.remove()};
   const fl=n.files.map(f=>h("div",{class:"f"},h("button",{onclick:()=>sig(f)},"⬇ "+f.name),h("small",{}," "+(f.name.split(".").pop()||"").toUpperCase()+" · "+fmt(f.size||0)+" "),
    edit&&h("button",{onclick:async()=>{await sb.storage.from("fragments").remove([f.path]);err((await sb.from("files").delete().eq("id",f.id)).error);view(id)}},"✕")));
+  const lk=ed.filter(e=>e.from_node==n.id||e.to_node==n.id).map(e=>{const o=ns.find(z=>z.id==(e.from_node==n.id?e.to_node:e.from_node));return o&&h("div",{class:"f"},h("button",{onclick:()=>{open(o);goTo(o)}},(e.kind=="prereq"?(e.to_node==n.id?"Needs: ":"Unlocks: "):"Related: ")+o.title),edit&&h("button",{onclick:async()=>{err((await sb.from("edges").delete().eq("id",e.id)).error);view(id)}},"✕"))});
+  const tg=h("select",{},...ns.filter(z=>z.id!=n.id).map(z=>h("option",{value:z.id},z.title))),kd=h("select",{},h("option",{value:"prereq"},"Prerequisite of"),h("option",{value:"related"},"Related to")),
+  linkForm=h("div",{class:"row"},kd,tg,h("button",{onclick:async()=>{if(!tg.value)return;err((await sb.from("edges").insert({map_id:id,from_node:n.id,to_node:tg.value,kind:kd.value})).error);view(id)}},"Link"));
   const s=st[n.id];let body;
   if(edit){const F=(l,k,t="input")=>{const e=h(t,{});e.value=n[k]??"";e.oninput=()=>n[k]=k=="minutes"?+e.value:e.value;return[h("label",{},l),e]};
    const dif=h("select",{},...["easy","medium","hard"].map(v=>h("option",{value:v},v)));dif.value=n.difficulty;dif.onchange=()=>n.difficulty=dif.value;
@@ -114,26 +132,28 @@ async function view(id){
     const path=`${user.id}/${n.id}/${crypto.randomUUID()}-${f.name.replace(/[^\w.-]/g,"_")}`;
     const u=await sb.storage.from("fragments").upload(path,f,{contentType:f.type||undefined});if(u.error)return err(u.error);
     const r=await sb.from("files").insert({node_id:n.id,name:f.name,path,size:f.size,mime:f.type});if(r.error){await sb.storage.from("fragments").remove([path]);return err(r.error)}view(id)};
-   body=[...F("Title","title"),...F("Description","description","textarea"),...F("Learning objectives","objectives","textarea"),...F("Minutes","minutes"),h("label",{},"Difficulty"),dif,h("label",{},"Optional material"),op,h("label",{},"Attach file (PDF, Office, TXT, image, ZIP · 25 MB)"),up,h("div",{},fl),
+   body=[...F("Title","title"),...F("Description","description","textarea"),...F("Learning objectives","objectives","textarea"),...F("Minutes","minutes"),h("label",{},"Difficulty"),dif,h("label",{},"Optional material"),op,h("label",{},"Attach file (PDF, Office, TXT, image, ZIP · 25 MB)"),up,h("div",{},fl),h("label",{},"Links"),h("div",{},lk),linkForm,
     h("div",{class:"row"},h("button",{class:"on",onclick:async()=>{const{files,...r}=n;delete r.d;delete r.y;err((await sb.from("nodes").update(r).eq("id",n.id)).error);view(id)}},"Save"),
      h("button",{onclick:async()=>{err((await sb.from("nodes").insert({map_id:id,parent_id:n.id,title:"New fragment",pos:ns.length})).error);view(id)}},"+ Child"),
      h("button",{onclick:async()=>{if(confirm("Delete this fragment and its files?")){await sb.storage.from("fragments").remove(n.files.map(f=>f.path));err((await sb.from("nodes").delete().eq("id",n.id)).error);view(id)}}},"Delete"))]}
   else{const nt=h("textarea",{rows:4,placeholder:"Your private notes…"});
    if(user)sb.from("notes").select("body").eq("node_id",n.id).maybeSingle().then(r=>nt.value=r.data?r.data.body:"");nt.onblur=()=>user&&sb.from("notes").upsert({node_id:n.id,body:nt.value});
    body=[h("p",{},n.description||""),n.objectives&&h("p",{},h("b",{},"Objectives: "),n.objectives),h("small",{},`${n.minutes||0} min · ${n.difficulty}${n.optional?" · optional":""}`),h("div",{},fl.length?fl:h("small",{},"No files attached.")),
-    locked(n)&&h("p",{},"🔒 Complete the previous fragment first."),
+    locked(n)&&h("p",{},"🔒 Complete the required fragments first."),h("div",{},lk),
     h("div",{class:"row"},h("button",{class:s=="started"?"on":"",onclick:()=>setSt(n,"started")},"Started"),h("button",{class:s=="done"?"on":"",onclick:()=>setSt(n,"done")},"Completed"),s&&h("button",{onclick:()=>setSt(n,null)},"Reset")),
     h("label",{},"Notes"),nt]}
   panel.replaceChildren(h("div",{class:"row"},h("button",{onclick:()=>panel.className=""},"✕"),h("button",{onclick:()=>nav(-1)},"← Prev"),h("button",{onclick:()=>nav(1)},"Next →")),!edit&&h("h2",{},n.title),...body)}
  const fit=()=>{T={x:40,y:90,k:1};apply()},zoom=(f,cx=innerWidth/2,cy=innerHeight/2)=>{const k=Math.min(2.5,Math.max(.25,T.k*f));T.x=cx-(cx-T.x)*k/T.k;T.y=cy-(cy-T.y)*k/T.k;T.k=k;apply()};
- const sch=h("input",{placeholder:"Find fragment…","aria-label":"Find fragment"});sch.oninput=()=>{hit=sch.value.trim().toLowerCase();draw();const t=ord.find(n=>hit&&n.title.toLowerCase().includes(hit));if(t){T.x=120-t.d*260*T.k;T.y=200-t.y*70*T.k;apply()}};
+ const sch=h("input",{placeholder:"Find fragment…","aria-label":"Find fragment"});sch.oninput=()=>{hit=sch.value.trim().toLowerCase();draw();const t=ord.find(n=>hit&&n.title.toLowerCase().includes(hit));if(t)goTo(t)};
  const fs=h("select",{"aria-label":"Filter"},h("option",{value:"all"},"All"),h("option",{value:"todo"},"To do"),h("option",{value:"done"},"Done"));fs.onchange=()=>{flt=fs.value;draw()};
- const cont=h("button",{onclick:()=>{const t=ord.find(n=>st[n.id]!="done"&&!n.optional&&!locked(n));t?(open(t),T.x=120-t.d*260*T.k,T.y=200-t.y*70*T.k,apply()):alert("All required fragments are complete 🎉")}},"▶ Continue");
+ const cont=h("button",{onclick:()=>{const t=ord.find(n=>st[n.id]!="done"&&!n.optional&&!locked(n));t?(open(t),goTo(t)):alert("All required fragments are complete 🎉")}},"▶ Continue");
  tool.append(h("button",{onclick:()=>history.back()},"←"),h("b",{style:"align-self:center"},m.title),sch,fs,cont,h("button",{onclick:()=>zoom(1.2)},"+"),h("button",{onclick:()=>zoom(1/1.2)},"−"),h("button",{onclick:fit},"Reset"),
   h("button",{onclick:()=>{col=col.size?new Set():new Set(ns.filter(n=>(by[n.id]||[]).length&&n.parent_id).map(n=>n.id));draw()}},"Fold/Unfold"),
   own&&h("button",{class:edit?"on":"",onclick:function(){edit=!edit;this.className=edit?"on":"";sel&&open(sel)}},"✎ Edit"),
   own&&h("button",{onclick:async()=>{err((await sb.from("maps").update({is_public:!m.is_public}).eq("id",id)).error);view(id)}},m.is_public?"Public":"Private"),
   own&&h("button",{onclick:async()=>{err((await sb.from("maps").update({ordered:!m.ordered}).eq("id",id)).error);view(id)}},m.ordered?"Order: required":"Order: free"),
+  own&&h("button",{onclick:async()=>{const t=prompt("Title",m.title);if(!t)return;const d=prompt("Description",m.description||"")??"",c=prompt("Category (e.g. Literature)",m.category||"")??"";err((await sb.from("maps").update({title:t,description:d,category:c}).eq("id",id)).error);view(id)}},"Info"),
+  own&&h("button",{onclick:async()=>{err((await sb.from("nodes").update({px:null,py:null}).eq("map_id",id)).error);view(id)}},"Auto layout"),
   own&&h("button",{onclick:async()=>{if(confirm("Delete map?")){err((await sb.from("maps").delete().eq("id",id)).error);location.hash="#/"}}},"🗑"));
  const P=new Map();let d0=0;
  vp.onpointerdown=e=>{if(e.target.closest("button"))return;vp.setPointerCapture(e.pointerId);P.set(e.pointerId,[e.clientX,e.clientY]);d0=0};
@@ -143,5 +163,7 @@ async function view(id){
  vp.onpointerup=vp.onpointercancel=e=>{P.delete(e.pointerId);d0=0};
  vp.onwheel=e=>{e.preventDefault();zoom(e.deltaY<0?1.1:1/1.1,e.clientX,e.clientY)};
  apply();draw();}
+const cv=$("#st"),cx=cv.getContext("2d");let SW,SH,SS=[];const rs=()=>{SW=cv.width=innerWidth;SH=cv.height=innerHeight;SS=Array.from({length:Math.round(SW*SH/6000)},()=>({x:Math.random()*SW,y:Math.random()*SH,r:Math.random()*1.2+.2,v:Math.random()*.1+.02,p:Math.random()*6}))};addEventListener("resize",rs);rs();
+const mq=matchMedia("(prefers-reduced-motion:reduce)");(function f(t){cx.clearRect(0,0,SW,SH);SS.forEach(s=>{if(!mq.matches){s.x-=s.v;if(s.x<0)s.x=SW}cx.fillStyle=`rgba(220,225,255,${.3+.5*Math.abs(Math.sin(t/1300+s.p))})`;cx.beginPath();cx.arc(s.x,s.y,s.r,0,6.3);cx.fill()});requestAnimationFrame(f)})(0);
 route();
 </script></body></html>
