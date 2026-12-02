@@ -1,74 +1,118 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Study Hub</title>
+<meta name="color-scheme" content="dark">
+<title>Fragments — study the cosmos</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@200;300;400;600&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#14161a;--card:#22262d;--box:#2f3b36;--accent:#8ab4a0;--text:#e8eaed;--mute:#9aa0a6;--line:#4a5260}
-@media(prefers-color-scheme:light){:root{--bg:#f4f5f7;--card:#fff;--box:#dfeee6;--text:#1f2328;--mute:#5f6670;--line:#b5bcc6;--accent:#2f7d5b}}
-*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--text)}
-header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px;background:var(--card);position:sticky;top:0;z-index:5}
-h1{font-size:18px;margin:0;flex:1}
-select,input,button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
-button{cursor:pointer}
-#bar{height:5px;background:var(--line)}#fill{height:100%;width:0;background:var(--accent);transition:width .4s}
-#info{font-size:13px;color:var(--mute);padding:6px 14px}
-#map{overflow:auto;padding:16px;min-height:60vh}
+:root{--void:#05060f;--indigo:#1b1560;--violet:#7b5cff;--mag:#d946ef;--amber:#ffb36b;--ice:#8ec5ff;--text:#ece9ff;--mute:#9a96c4}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{font-family:Outfit,system-ui,sans-serif;color:var(--text);font-weight:300;
+background:radial-gradient(ellipse at 15% 8%,rgba(123,92,255,.38),transparent 52%),radial-gradient(ellipse at 85% 45%,rgba(217,70,239,.16),transparent 55%),radial-gradient(ellipse at 50% 100%,rgba(27,21,96,.9),transparent 60%),var(--void);background-attachment:fixed}
+#stars{position:fixed;inset:0;z-index:0;pointer-events:none}
+.bh{position:fixed;right:-18vmax;bottom:-18vmax;width:min(60vmax,640px);aspect-ratio:1;z-index:0;pointer-events:none;opacity:.9}
+.bh::before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(#ffb36b,#d946ef,#4c3bff,#05060f 55%,#ffb36b);
+-webkit-mask:radial-gradient(circle,transparent 33%,#000 37%,#000 50%,transparent 70%);mask:radial-gradient(circle,transparent 33%,#000 37%,#000 50%,transparent 70%);filter:blur(5px);animation:spin 50s linear infinite}
+.bh i{position:absolute;inset:31%;border-radius:50%;background:#000;box-shadow:0 0 70px 22px rgba(255,150,90,.38),inset 0 0 30px #000}
+@keyframes spin{to{transform:rotate(360deg)}}
+header,#info,#map,#hint{position:relative;z-index:1}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:16px 18px;backdrop-filter:blur(10px);background:rgba(5,6,15,.55);border-bottom:1px solid rgba(140,120,255,.18);position:sticky;top:0;z-index:5}
+.logo{display:flex;align-items:center;gap:10px;flex:1;min-width:200px}
+.logo svg{width:28px;height:28px;filter:drop-shadow(0 0 8px rgba(255,179,107,.8))}
+.logo b{font-weight:200;font-size:19px;letter-spacing:.42em}
+.logo small{display:block;font-size:10px;letter-spacing:.2em;color:var(--mute);text-transform:uppercase;margin-top:2px}
+select,input,button{font:inherit;color:var(--text);background:rgba(20,16,60,.6);border:1px solid rgba(140,120,255,.35);border-radius:12px;padding:7px 12px;outline:0}
+input::placeholder{color:var(--mute)}input:focus,select:focus{border-color:var(--ice);box-shadow:0 0 14px rgba(142,197,255,.35)}
+button{cursor:pointer;transition:.2s}
+#tm:hover{border-color:var(--amber);box-shadow:0 0 16px rgba(255,179,107,.45)}
+#timer{font-variant-numeric:tabular-nums;letter-spacing:.08em}
+#info{padding:14px 20px 4px;font-size:13px;letter-spacing:.12em;color:var(--amber);text-transform:uppercase}
+#bar{height:2px;margin:6px 20px 0;background:rgba(140,120,255,.2);border-radius:2px;max-width:420px}
+#fill{height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--amber));box-shadow:0 0 10px var(--amber);transition:width .8s}
+#hint{padding:10px 20px 0;font-size:13px;color:var(--mute)}
+#map{overflow:auto;padding:24px 20px 140px}
 .node{display:flex;align-items:center}
-.kids{display:flex;flex-direction:column;margin-left:24px;border-left:2px solid var(--line)}
-.kids>.node{position:relative;padding:4px 0 4px 24px}
-.kids>.node::before{content:"";position:absolute;left:0;top:50%;width:24px;border-top:2px solid var(--line)}
-.box{background:var(--box);border:1px solid transparent;border-radius:8px;padding:6px 10px;font-size:13px;text-align:left;max-width:260px;white-space:normal}
-.box.done{border-color:var(--accent);opacity:.7}.box.hit{outline:2px solid #e6b800}
-.tg{width:22px;padding:2px;margin-left:4px;font-size:12px}
-#panel{position:fixed;left:0;right:0;bottom:0;max-height:55vh;overflow:auto;background:var(--card);padding:16px;border-top:2px solid var(--accent);transform:translateY(110%);transition:transform .3s;z-index:9}
+.kids{display:flex;flex-direction:column;margin-left:26px;border-left:1px solid rgba(150,130,255,.4)}
+.kids>.node{position:relative;padding:5px 0 5px 26px}
+.kids>.node::before{content:"";position:absolute;left:0;top:50%;width:26px;border-top:1px solid rgba(150,130,255,.4)}
+.box{background:rgba(20,16,60,.55);backdrop-filter:blur(6px);border:1px solid rgba(140,120,255,.35);border-radius:14px;padding:8px 14px;font-size:13px;text-align:left;max-width:270px;line-height:1.3;
+animation:rise .6s both;animation-delay:calc(var(--i)*35ms)}
+.box:hover{transform:translateY(-2px);border-color:#b9a8ff;box-shadow:0 0 20px rgba(130,100,255,.55)}
+.box[data-d="0"]{font-size:15px;font-weight:600;padding:14px 22px;color:#170a35;border:0;background:radial-gradient(circle at 30% 25%,#ffe0b0,#ff9a62 45%,#9a4cff);box-shadow:0 0 44px rgba(255,150,90,.55)}
+.box[data-d="1"]{border-color:rgba(217,70,239,.55);font-weight:400}
+.box.done{border-color:var(--amber);color:#ffe6c9;background:rgba(90,45,30,.55);box-shadow:0 0 18px rgba(255,179,107,.55)}
+.box.hit{outline:2px solid var(--ice);outline-offset:2px}
+.tg{width:24px;height:24px;padding:0;margin-left:6px;border-radius:50%;font-size:11px;color:var(--mute)}
+@keyframes rise{from{opacity:0;transform:translateY(10px) scale(.96)}}
+#panel{position:fixed;left:10px;right:10px;bottom:10px;max-height:58vh;overflow:auto;z-index:9;padding:20px;border-radius:20px;
+background:rgba(14,10,44,.82);backdrop-filter:blur(18px);border:1px solid rgba(255,179,107,.4);box-shadow:0 0 50px rgba(123,92,255,.35);transform:translateY(120%);transition:transform .45s cubic-bezier(.2,.8,.2,1)}
 #panel.open{transform:none}
-@media(min-width:800px){#panel{left:auto;top:0;width:360px;max-height:none;border-top:0;border-left:2px solid var(--accent);transform:translateX(110%)}#panel.open{transform:none}}
-#panel a{display:block;margin:6px 0;color:var(--accent)}
-#timer{font-variant-numeric:tabular-nums}
+#panel h3{margin:10px 0 6px;font-weight:300;font-size:22px;letter-spacing:.04em}
+#panel p{color:var(--mute);line-height:1.6}
+#panel a{display:block;margin:8px 0;color:var(--ice);text-decoration:none}#panel a:hover{color:var(--amber)}
+#col{margin-top:14px;border-color:var(--amber);color:var(--amber)}
+#col.on{background:linear-gradient(90deg,#ff9a62,#ffb36b);color:#1a0a2e;font-weight:600}
+@media(min-width:800px){#panel{left:auto;width:370px;top:84px;bottom:auto;max-height:calc(100vh - 110px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
-<header><h1>📚 Study Hub</h1>
-<select id="sub"></select><input id="q" placeholder="Search…">
-<button id="tm" title="25-minute focus timer"><span id="timer">25:00</span> ▶</button></header>
-<div id="bar"><div id="fill"></div></div><div id="info"></div><div id="map"></div>
-<aside id="panel"></aside>
+<canvas id="stars"></canvas><div class="bh"><i></i></div>
+<header>
+ <div class="logo"><svg viewBox="0 0 32 32"><polygon points="16,2 22,12 30,14 20,20 18,30 12,21 3,17 12,11" fill="#ffb36b"/><polygon points="16,2 12,11 3,17 12,21 16,14" fill="#d946ef" opacity=".8"/></svg>
+ <div><b>FRAGMENTS</b><small>every piece of knowledge is a star</small></div></div>
+ <select id="sub" title="Galaxy"></select><input id="q" placeholder="Search the cosmos…">
+ <button id="tm" title="25-minute focus orbit">◐ Orbit <span id="timer">25:00</span></button>
+</header>
+<div id="info"></div><div id="bar"><div id="fill"></div></div>
+<div id="hint">Tap a fragment to open it. Collect it once you’ve mastered it and watch it light up.</div>
+<div id="map"></div><aside id="panel"></aside>
 <script src="data.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 let S={};try{S=JSON.parse(localStorage.getItem("study")||"{}")}catch(e){}
 S.done=S.done||{};S.fold=S.fold||{};
 const save=()=>{try{localStorage.setItem("study",JSON.stringify(S))}catch(e){}};
-let cur=0,nodes=[];
-DATA.forEach((d,i)=>$("sub").add(new Option(d.subject,i)));
+let cur=0,nodes=[],idx=0;
+DATA.forEach((d,i)=>$("sub").add(new Option("✦ "+d.subject,i)));
 $("sub").onchange=e=>{cur=+e.target.value;draw()};
 $("q").oninput=()=>draw();
 function walk(n,p){n.id=p;nodes.push(n);(n.c||[]).forEach((k,i)=>walk(k,p+"."+i))}
 function draw(){
- nodes=[];walk(DATA[cur].tree,cur+"");
+ nodes=[];idx=0;walk(DATA[cur].tree,cur+"");
  const q=$("q").value.trim().toLowerCase();
- $("map").innerHTML="";$("map").append(mk(DATA[cur].tree,q));
+ $("map").innerHTML="";$("map").append(mk(DATA[cur].tree,q,0));
  const leaves=nodes.filter(n=>!n.c),d=leaves.filter(n=>S.done[n.id]).length;
  $("fill").style.width=(leaves.length?d/leaves.length*100:0)+"%";
- $("info").textContent=d+" of "+leaves.length+" topics studied";
-}
-function mk(n,q){
+ $("info").textContent="✦ "+d+" of "+leaves.length+" fragments collected"}
+function mk(n,q,d){
  const w=document.createElement("div"),row=document.createElement("div");row.className="node";
  const b=document.createElement("button");b.className="box"+(S.done[n.id]?" done":"")+(q&&n.t.toLowerCase().includes(q)?" hit":"");
- b.textContent=(S.done[n.id]?"✓ ":"")+n.t;b.onclick=()=>open(n);row.append(b);
- if(n.c){const t=document.createElement("button");t.className="tg";t.textContent=S.fold[n.id]?">":"<";
+ b.dataset.d=Math.min(d,2);b.style.setProperty("--i",idx++);
+ b.textContent=(S.done[n.id]?"✦ ":"")+n.t;b.onclick=()=>open(n);row.append(b);
+ if(n.c){const t=document.createElement("button");t.className="tg";t.textContent=S.fold[n.id]?"›":"‹";
   t.onclick=()=>{S.fold[n.id]=!S.fold[n.id];save();draw()};row.append(t)}
  w.append(row);
- if(n.c&&!S.fold[n.id]){const k=document.createElement("div");k.className="kids";n.c.forEach(c=>k.append(mk(c,q)));row.append(k)}
+ if(n.c&&!S.fold[n.id]){const k=document.createElement("div");k.className="kids";n.c.forEach(c=>k.append(mk(c,q,d+1)));row.append(k)}
  return w}
 function open(n){
  const p=$("panel");p.className="open";
- p.innerHTML="<button onclick=\"$('panel').className=''\">✕ Close</button><h3></h3><p></p><div></div><label><input type=checkbox> Mark as studied</label>";
+ p.innerHTML="<button onclick=\"$('panel').className=''\">✕ Close</button><h3></h3><p></p><div></div><button id=col></button>";
  p.querySelector("h3").textContent=n.t;p.querySelector("p").textContent=n.n||"No notes yet.";
- (n.f||[]).forEach(f=>{const a=document.createElement("a");a.href=f.url;a.target="_blank";a.textContent="📄 "+f.name;p.querySelector("div").append(a)});
- const c=p.querySelector("input");c.checked=!!S.done[n.id];
- c.onchange=()=>{S.done[n.id]=c.checked;save();draw()}}
+ (n.f||[]).forEach(f=>{const a=document.createElement("a");a.href=f.url;a.target="_blank";a.textContent="◈ "+f.name;p.querySelector("div").append(a)});
+ const c=$("col"),set=()=>{c.className=S.done[n.id]?"on":"";c.textContent=S.done[n.id]?"✦ Collected":"Collect this fragment"};set();
+ c.onclick=()=>{S.done[n.id]=!S.done[n.id];save();set();draw()}}
 let left=1500,iv=null;
 function show(){$("timer").textContent=String(Math.floor(left/60)).padStart(2,"0")+":"+String(left%60).padStart(2,"0")}
 $("tm").onclick=()=>{if(iv){clearInterval(iv);iv=null;left=1500;show();return}
- iv=setInterval(()=>{left--;show();if(left<=0){clearInterval(iv);iv=null;left=1500;alert("Time for a break! ☕");show()}},1000)};
+ iv=setInterval(()=>{left--;show();if(left<=0){clearInterval(iv);iv=null;left=1500;alert("Orbit complete — take a break ☕");show()}},1000)};
+// starfield
+const cv=$("stars"),cx=cv.getContext("2d");let W,H,st=[],sh=null;
+function rs(){W=cv.width=innerWidth;H=cv.height=innerHeight;st=Array.from({length:Math.round(W*H/5500)},()=>({x:Math.random()*W,y:Math.random()*H,r:Math.random()*1.3+.2,v:Math.random()*.15+.02,p:Math.random()*6,c:Math.random()<.15?"255,179,107":"220,225,255"}))}
+addEventListener("resize",rs);rs();
+(function f(t){cx.clearRect(0,0,W,H);
+ st.forEach(s=>{s.x-=s.v;if(s.x<0)s.x=W;cx.fillStyle="rgba("+s.c+","+(.35+.55*Math.abs(Math.sin(t/1200+s.p)))+")";cx.beginPath();cx.arc(s.x,s.y,s.r,0,6.3);cx.fill()});
+ if(!sh&&Math.random()<.003)sh={x:Math.random()*W,y:Math.random()*H*.5,l:0};
+ if(sh){sh.x+=9;sh.y+=4;sh.l++;const g=cx.createLinearGradient(sh.x-70,sh.y-30,sh.x,sh.y);g.addColorStop(0,"transparent");g.addColorStop(1,"#ffe0b0");cx.strokeStyle=g;cx.beginPath();cx.moveTo(sh.x-70,sh.y-30);cx.lineTo(sh.x,sh.y);cx.stroke();if(sh.l>45)sh=null}
+ requestAnimationFrame(f)})(0);
 draw();
 </script></body></html>
