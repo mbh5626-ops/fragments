@@ -187,8 +187,9 @@ function admin(){
  const panel=async()=>{
   const {data:{session}}=await sb.auth.getSession();
   if(!session)return out.replaceChildren(h("div",{class:"stack"},em,pw,h("button",{class:"pk",onclick:async()=>{const r=await sb.auth.signInWithPassword({email:em.value,password:pw.value});r.error?alert(r.error.message):panel()}},"Sign in")));
-  const {data:adm}=await sb.from("admins").select("user_id").eq("user_id",session.user.id);
-  if(!adm||!adm.length)return out.replaceChildren(h("p",{},"Signed in, but this account is not an admin."),h("button",{class:"ghost",onclick:()=>sb.auth.signOut().then(panel)},"Sign out"));
+  const {data:adm,error:ae}=await sb.from("admins").select("user_id").eq("user_id",session.user.id);
+  if(ae)return out.replaceChildren(h("p",{},"Database error: "+ae.message),h("button",{class:"ghost",onclick:()=>sb.auth.signOut().then(panel)},"Sign out"));
+  if(!adm||!adm.length)return out.replaceChildren(h("p",{},"Signed in as "+session.user.email+", but this account is not in the admins list."),h("button",{class:"ghost",onclick:()=>sb.auth.signOut().then(panel)},"Sign out"));
   const {data:subs}=await sb.from("submissions").select("*").eq("status","pending").order("created_at");
   const L=subs||[];
   out.replaceChildren(h("div",{class:"row"},h("b",{},L.length+" waiting"),h("button",{class:"ghost sp2",onclick:()=>sb.auth.signOut().then(panel)},"Sign out")),
