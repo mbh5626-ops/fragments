@@ -60,10 +60,11 @@ main{flex:1;min-height:0;overflow:auto;position:relative;z-index:1;padding:0 12p
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-iteration-count:1!important;transition:none!important}}
 .art svg{width:100%;height:auto;display:block}.stt{max-width:calc(100% - 196px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .n.g{padding-right:40px}.tg{position:absolute;right:8px;top:12px;width:24px;height:24px;border-radius:50%;background:rgba(240,110,156,.18);display:grid;place-items:center;font-weight:700;font-size:15px}.n.rt .tg,.n.done .tg{background:rgba(255,255,255,.35)}
+.stack{display:flex;flex-direction:column;gap:8px;margin-top:10px}.stack input,.stack select{width:100%;border:2px solid var(--pl);border-radius:14px;padding:10px;font:inherit;color:var(--tx);background:#fff;outline:0}.stack button{align-self:flex-start}
 </style></head><body>
 <svg width="0" height="0" style="position:absolute"><defs><pattern id="wp" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.5" fill="#fff"/><path d="M11 9l1 2.6 2.6 1-2.6 1-1 2.6-1-2.6-2.6-1 2.6-1z" fill="#fff"/></pattern></defs></svg>
 <div id="bg"></div><header id="top"></header><main id="app"></main>
-<script src="data.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script><script src="config.js"></script><script src="data.js"></script>
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],app=$("#app");
 const h=(t,a={},...k)=>{const e=document.createElement(t);for(const x in a){x.startsWith("on")?e[x]=a[x]:x=="class"?e.className=a[x]:e.setAttribute(x,a[x])}e.append(...k.flat().filter(v=>v!=null&&v!==false));return e};
@@ -72,7 +73,7 @@ if(weak)document.documentElement.classList.add("lite");
 let S={};try{S=JSON.parse(localStorage.getItem("fr2")||"{}")}catch(e){}S.st=S.st||{};S.nt=S.nt||{};S.fold=S.fold||{};S.t=S.t||{};
 const save=()=>{try{localStorage.setItem("fr2",JSON.stringify(S))}catch(e){}};
 const isFrag=n=>!n.c||(n.f&&n.f.length>0),fu=n=>(n.c||[]).flatMap(k=>[...(isFrag(k)?[k]:[]),...fu(k)]);
-DATA.forEach((d,i)=>{d.i=i;d.nodes=[];const w=(n,p,par)=>{n.id=d.subject+">"+p+n.t;n.par=par;d.nodes.push(n);(n.c||[]).forEach(k=>w(k,p+n.t+">",n))};w(d.tree,"",null);
+DATA.forEach((d,i)=>{d.i=i;(d.tree.c||[]).forEach((t,ti)=>{const hu=(ti*53+330)%360,w=n=>{n.hue=hu;(n.c||[]).forEach(w)};w(t)});d.nodes=[];const w=(n,p,par)=>{n.id=d.subject+">"+p+n.t;n.par=par;d.nodes.push(n);(n.c||[]).forEach(k=>w(k,p+n.t+">",n))};w(d.tree,"",null);
  d.by={};d.nodes.forEach(n=>d.by[n.t]=n);d.ed=[];d.nodes.forEach(n=>(n.r||[]).forEach(t=>d.by[t]&&d.ed.push([d.by[t],n])));
  d.fr=d.nodes.filter(n=>n!=d.tree&&isFrag(n));d.lk=n=>d.ordered&&!n.o&&(n.r||[]).some(t=>d.by[t]&&S.st[d.by[t].id]!="done");
  d.nx=()=>d.fr.find(n=>!n.o&&S.st[n.id]!="done"&&!d.lk(n));d.pc=()=>d.fr.length?Math.round(d.fr.filter(n=>S.st[n.id]=="done").length/d.fr.length*100):0});
@@ -85,7 +86,7 @@ const svg=(vb,w,x)=>{const e=document.createElement("span");e.innerHTML=`<svg vi
 const VB="26 18 148 148";
 $("#top").append(h("a",{class:"lg",href:"#/"},svg(VB,34,gift(0)),"fragments"),h("nav",{},h("a",{class:"pl",href:"#/"},"Home"),h("a",{class:"pl",href:"#/",onclick:e=>{e.preventDefault();location.hash="#/";setTimeout(()=>$("#maps")&&$("#maps").scrollIntoView({behavior:"smooth"}),80)}},"Maps")));
 let JUMP=null;const jump=(si,id)=>{JUMP=id||null;const t="#/s/"+si;location.hash==t?route():location.hash=t};
-function route(){const m=location.hash.match(/^#\/s\/(\d+)/);$$("#top .pl")[0].classList.toggle("on",!m);m&&DATA[+m[1]]?view(DATA[+m[1]]):home()}
+function route(){if(location.hash=="#/admin"){$$("#top .pl").forEach(x=>x.classList.remove("on"));return admin()}const m=location.hash.match(/^#\/s\/(\d+)/);$$("#top .pl")[0].classList.toggle("on",!m);m&&DATA[+m[1]]?view(DATA[+m[1]]):home()}
 addEventListener("hashchange",route);
 function home(){app.scrollTop=0;
  const fr=DATA.flatMap(d=>d.fr),dn=fr.filter(n=>S.st[n.id]=="done"),hrs=Math.round(dn.reduce((a,n)=>a+(n.m||30),0)/6)/10,tot=fr.length?Math.round(dn.length/fr.length*100):0;
@@ -95,12 +96,12 @@ function home(){app.scrollTop=0;
  const draw=()=>{const s=q.value.trim().toLowerCase();tiles.replaceChildren(...DATA.filter(d=>!s||d.subject.toLowerCase().includes(s)).map(d=>h("a",{class:"tile",href:"#/s/"+d.i},h("div",{class:"th",style:`background:hsl(${(330+d.i*50)%360} 80% 76%)`},d.subject.slice(0,1)),h("b",{},d.subject),h("div",{class:"bar"},h("i",{style:`width:${d.pc()}%`})),h("small",{},d.pc()+"% · "+d.fr.length+" fragments"))));
   res.replaceChildren(...(s?DATA.flatMap(d=>d.nodes.filter(n=>n.t.toLowerCase().includes(s)).slice(0,6).map(n=>h("button",{class:"ch",onclick:()=>jump(d.i,n.id)},n.t))).slice(0,10):[]))};
  q.oninput=draw;draw();
- mount(h("div",{class:"bento"},
+ const COM=h("div");setTimeout(()=>community(COM),0);mount(h("div",{class:"bento"},
   h("section",{class:"card hero wide"},h("div",{},h("h1",{},"let’s study"),h("span",{class:"badge"},"piece by piece"),h("p",{},"Every course is a map. Every file is a fragment. Download it, study it your way, then come back and collect it."),h("button",{class:"pk",onclick:()=>$("#maps").scrollIntoView({behavior:"smooth"})},"Explore maps")),h("div",{class:"art"},svg(VB,260,gift(0)))),
   h("section",{class:"card stat"},h("div",{class:"row"},h("div",{},h("small",{},"Collected"),h("div",{class:"big"},dn.length),h("small",{},"fragments")),h("div",{class:"sp2"},h("div",{},h("span",{class:"ch"},"streak "+k+" day"+(k==1?"":"s"))),h("div",{},h("span",{class:"ch"},"~"+hrs+" h studied")))),h("div",{class:"bar"},h("i",{style:`width:${tot}%`})),h("div",{class:"row"},h("small",{},tot+"% of everything"),h("button",{class:"ic sp2","aria-label":"Continue",onclick:()=>jump(cd.i,(cd.nx()||{}).id)},"→"))),
   h("section",{class:"card"},h("div",{class:"row"},h("div",{class:"cover"},"✦"),h("div",{},h("small",{},"now studying"),h("h2",{},last?last.t:"Pick a map to begin"),h("small",{},ls?ls.subject:"your progress shows up here"))),h("div",{class:"bar",style:"margin:14px 0"},h("i",{style:`width:${ls?ls.pc():0}%`})),h("div",{class:"row",style:"justify-content:center"},h("button",{class:"ic ghost","aria-label":"Previous",onclick:()=>{if(!ls)return;const i=ls.fr.indexOf(last);jump(ls.i,(ls.fr[i-1]||last||{}).id)}},"◀"),h("button",{class:"ic","aria-label":"Continue",style:"width:56px;height:56px",onclick:()=>jump(cd.i,(cd.nx()||{}).id)},"▶"),h("button",{class:"ic ghost","aria-label":"Next",onclick:()=>{if(!ls)return;const i=ls.fr.indexOf(last);jump(ls.i,(ls.fr[i+1]||last||{}).id)}},"▶▶"))),
   h("section",{class:"card wide",id:"maps"},h("h2",{},"Maps"),h("div",{class:"srch"},q,h("button",{class:"ic",style:"width:36px;height:36px","aria-label":"Search"},"⌕")),res,tiles),
-  h("section",{class:"card wide"},h("h2",{},"About fragments"),h("p",{class:"mu"},"Study material arranged as a map, so you always know what comes next. No account needed: your progress and notes stay on your own device."),["PDF","Slides","Worksheets","Notes","Progress"].map(x=>h("span",{class:"ch"},x)))))}
+  shareCard(),h("section",{class:"card wide"},h("h2",{},"Community summaries"),COM),h("section",{class:"card wide"},h("h2",{},"About fragments"),h("p",{class:"mu"},"Study material arranged as a map, so you always know what comes next. No account needed: your progress and notes stay on your own device."),["PDF","Slides","Worksheets","Notes","Progress"].map(x=>h("span",{class:"ch"},x)))))}
 const mount=x=>app.replaceChildren(x),fill=(e,k)=>e.replaceChildren(...k.flat(3).filter(v=>v!=null&&v!==false));
 function view(d){const ns=d.nodes,root=d.tree;if(!(S.fi||(S.fi={}))[d.i]){ns.filter(n=>n.c&&n!=root).forEach(n=>S.fold[n.id]=true);S.fi[d.i]=1;save()}
  let PM={},hit="",flt="all",T={x:30,y:70,k:1},sel=null;
@@ -115,11 +116,11 @@ function view(d){const ns=d.nodes,root=d.tree;if(!(S.fi||(S.fi={}))[d.i]){ns.fil
  function draw(){world.replaceChildren();let row=0,vis=[];
   const go=(n,dp)=>{n.dp=dp;vis.push(n);const k=(n.c||[]).filter(()=>!S.fold[n.id]);if(!k.length)n.y=row++;else{k.forEach(c=>go(c,dp+1));n.y=(k[0].y+k[k.length-1].y)/2}};go(root,0);
   PM={};vis.forEach(n=>PM[n.id]=[n.dp*250,n.y*66]);let pth="";
-  vis.forEach(n=>{if(n.par&&PM[n.par.id]){const[a,b]=PM[n.par.id],[x,y]=PM[n.id];pth+=`<path d="M${a+210} ${b+25} C${a+235} ${b+25},${x-25} ${y+25},${x} ${y+25}"/>`}});
+  vis.forEach(n=>{if(n.par&&PM[n.par.id]){const[a,b]=PM[n.par.id],[x,y]=PM[n.id];pth+=`<path style="stroke:hsl(${n.hue||330} 65% 68%)" d="M${a+210} ${b+25} C${a+235} ${b+25},${x-25} ${y+25},${x} ${y+25}"/>`}});
   d.ed.forEach(([f,t])=>{const A=PM[f.id],B=PM[t.id];if(A&&B)pth+=`<path class="rq" d="M${A[0]+210} ${A[1]+25} C${A[0]+250} ${A[1]+25},${B[0]-40} ${B[1]+25},${B[0]} ${B[1]+25}"/>`});
   const sv=document.createElementNS("http://www.w3.org/2000/svg","svg");sv.innerHTML=pth;world.append(sv);const nx=d.nx();
   vis.forEach(n=>{const s=S.st[n.id]||"",f=fu(n),dn=f.filter(z=>S.st[z.id]=="done").length;if(flt=="todo"&&s=="done"&&!n.c)return;if(flt=="done"&&s!="done"&&!n.c)return;
-   const[x,y]=PM[n.id],b=h("button",{class:`n ${n.c?"g":""} ${n==root?"rt":""} ${s} ${d.lk(n)?"locked":""} ${n.o?"opt":""} ${nx==n?"next":""} ${hit&&n.t.toLowerCase().includes(hit)?"hit":""}`,style:`left:${x}px;top:${y}px`,onclick:()=>open(n),ondblclick:()=>{if(n.c){S.fold[n.id]=!S.fold[n.id];save();draw()}},"aria-label":n.t+" "+(s||"not started")},(s=="done"?"✓ ":"")+n.t,n.c&&h("span",{class:"tg",onclick:e=>{e.stopPropagation();S.fold[n.id]=!S.fold[n.id];save();draw()}},S.fold[n.id]?"+":"−"),
+   const[x,y]=PM[n.id],b=h("button",{class:`n ${n.c?"g":""} ${n==root?"rt":""} ${s} ${d.lk(n)?"locked":""} ${n.o?"opt":""} ${nx==n?"next":""} ${hit&&n.t.toLowerCase().includes(hit)?"hit":""}`,style:`left:${x}px;top:${y}px;border-left:6px solid hsl(${n.hue||330} 70% 66%)`,onclick:()=>open(n),ondblclick:()=>{if(n.c){S.fold[n.id]=!S.fold[n.id];save();draw()}},"aria-label":n.t+" "+(s||"not started")},(s=="done"?"✓ ":"")+n.t,n.c&&h("span",{class:"tg",onclick:e=>{e.stopPropagation();S.fold[n.id]=!S.fold[n.id];save();draw()}},S.fold[n.id]?"+":"−"),
     h("small",{},n.c&&!(n.f&&n.f.length)?dn+"/"+f.length+" done"+(S.fold[n.id]?" · folded":""):(n.m||30)+" min · "+(n.d||"medium")+(n.f&&n.f.length?" · "+n.f.length+" file"+(n.f.length>1?"s":""):"")));world.append(b)});
   const f=d.fr,dn=f.filter(z=>S.st[z.id]=="done").length,ip=f.filter(z=>S.st[z.id]=="started").length,rem=f.filter(z=>!z.o&&S.st[z.id]!="done").reduce((a,z)=>a+(z.m||30),0);
   stat.textContent=`${dn}/${f.length} · ${d.pc()}% · ~${Math.round(rem/6)/10} h left`;drawMM()}
@@ -145,6 +146,61 @@ function view(d){const ns=d.nodes,root=d.tree;if(!(S.fi||(S.fi={}))[d.i]){ns.fil
  vp.onpointermove=e=>{if(!P.has(e.pointerId))return;const o=P.get(e.pointerId);if(P.size==2){const q=[...P.entries()].find(([i])=>i!=e.pointerId)[1],dd=Math.hypot(e.clientX-q[0],e.clientY-q[1]);if(d0)zoom(dd/d0,(e.clientX+q[0])/2,(e.clientY+q[1])/2);d0=dd}else{T.x+=e.clientX-o[0];T.y+=e.clientY-o[1];apply()}P.set(e.pointerId,[e.clientX,e.clientY])};
  vp.onpointerup=vp.onpointercancel=e=>{P.delete(e.pointerId);d0=0};vp.onwheel=e=>{e.preventDefault();zoom(e.deltaY<0?1.1:1/1.1,e.clientX,e.clientY-vp.getBoundingClientRect().top)};
  draw();fit();if(JUMP){const t=ns.find(n=>n.id==JUMP);JUMP=null;if(t){goTo(t);open(t)}}}
+
+const CFG=window.FRAGMENTS_CONFIG||{},ON=!!(CFG.url&&!CFG.url.startsWith("YOUR")&&CFG.key&&!CFG.key.startsWith("YOUR"));
+const sb=ON&&window.supabase?window.supabase.createClient(CFG.url,CFG.key):null;
+const fmtKB=b=>b>1048576?(b/1048576).toFixed(1)+" MB":Math.ceil((b||0)/1024)+" KB";
+function community(el){
+ if(!sb)return el.replaceChildren(h("small",{},"Community summaries appear here once the database is connected."));
+ sb.from("submissions").select("*").eq("status","approved").order("created_at",{ascending:false}).then(({data,error})=>{
+  if(error||!data||!data.length)return el.replaceChildren(h("small",{},"No community summaries yet. Be the first to share one."));
+  el.replaceChildren(...data.map(x=>h("div",{class:"row",style:"margin:10px 0"},h("span",{class:"ch"},x.subject),h("b",{},x.title),h("small",{},"by "+x.contributor),
+   h("button",{class:"ch sp2",onclick:async()=>{const r=await sb.storage.from("submissions").createSignedUrl(x.path,120);r.data?window.open(r.data.signedUrl,"_blank"):alert(r.error?r.error.message:"Could not open")}},"⬇ PDF"))))});
+}
+function shareCard(){
+ const sub=h("select",{},...DATA.map(d=>h("option",{value:d.subject},d.subject)),h("option",{value:"__new"},"+ new subject")),
+  newSub=h("input",{placeholder:"new subject name",style:"display:none"}),nm=h("input",{placeholder:"your name (optional)"}),
+  tt=h("input",{placeholder:"title, e.g. Romantic period notes"}),ds=h("input",{placeholder:"one line about it (optional)"}),
+  fi=h("input",{type:"file",accept:"application/pdf"}),msg=h("small",{}),btn=h("button",{class:"pk"},"Send for review");
+ sub.onchange=()=>newSub.style.display=sub.value=="__new"?"":"none";
+ btn.onclick=async()=>{
+  const f=fi.files[0],title=tt.value.trim(),subject=sub.value=="__new"?newSub.value.trim():sub.value;
+  if(!sb)return msg.textContent="Sharing needs the database connected (see setup).";
+  if(!f||f.type!="application/pdf")return msg.textContent="Choose a PDF file.";
+  if(f.size>15*1048576)return msg.textContent="Max 15 MB.";
+  if(!title||!subject)return msg.textContent="Add a subject and a title.";
+  btn.disabled=true;msg.textContent="Uploading…";
+  const id=crypto.randomUUID(),path=`pending/${id}.pdf`;
+  const u=await sb.storage.from("submissions").upload(path,f,{contentType:"application/pdf"});
+  if(u.error){btn.disabled=false;return msg.textContent="Upload failed: "+u.error.message}
+  const r=await sb.from("submissions").insert({id,subject,title,description:ds.value.trim(),contributor:nm.value.trim()||"anonymous",path,size:f.size,status:"pending"});
+  btn.disabled=false;
+  if(r.error){await sb.storage.from("submissions").remove([path]);return msg.textContent="Could not save: "+r.error.message}
+  msg.textContent="Thank you! It will appear here after review.";tt.value="";ds.value="";fi.value="";
+ };
+ return h("section",{class:"card wide"},h("h2",{},"Share a summary"),h("small",{class:"mu"},"Upload a PDF summary. It appears on the site once it is reviewed."),
+  h("div",{class:"stack"},sub,newSub,nm,tt,ds,fi,btn),msg);
+}
+function admin(){
+ if(!sb)return mount(h("section",{class:"card wide"},h("h2",{},"Admin"),h("p",{class:"mu"},"Connect the database first (see setup).")));
+ const em=h("input",{type:"email",placeholder:"admin email"}),pw=h("input",{type:"password",placeholder:"password"}),out=h("div");
+ const panel=async()=>{
+  const {data:{session}}=await sb.auth.getSession();
+  if(!session)return out.replaceChildren(h("div",{class:"stack"},em,pw,h("button",{class:"pk",onclick:async()=>{const r=await sb.auth.signInWithPassword({email:em.value,password:pw.value});r.error?alert(r.error.message):panel()}},"Sign in")));
+  const {data:adm}=await sb.from("admins").select("user_id").eq("user_id",session.user.id);
+  if(!adm||!adm.length)return out.replaceChildren(h("p",{},"Signed in, but this account is not an admin."),h("button",{class:"ghost",onclick:()=>sb.auth.signOut().then(panel)},"Sign out"));
+  const {data:subs}=await sb.from("submissions").select("*").eq("status","pending").order("created_at");
+  const L=subs||[];
+  out.replaceChildren(h("div",{class:"row"},h("b",{},L.length+" waiting"),h("button",{class:"ghost sp2",onclick:()=>sb.auth.signOut().then(panel)},"Sign out")),
+   ...L.map(x=>h("div",{class:"card",style:"margin:12px 0"},h("span",{class:"ch"},x.subject),h("h2",{},x.title),h("small",{},`${x.contributor} · ${fmtKB(x.size)}${x.description?" · "+x.description:""}`),
+    h("div",{class:"row",style:"margin-top:10px"},
+     h("button",{class:"ghost",onclick:async()=>{const r=await sb.storage.from("submissions").createSignedUrl(x.path,300);r.data?window.open(r.data.signedUrl,"_blank"):alert(r.error.message)}},"Open PDF"),
+     h("button",{class:"pk",onclick:async()=>{const r=await sb.from("submissions").update({status:"approved"}).eq("id",x.id);r.error?alert(r.error.message):panel()}},"Approve"),
+     h("button",{class:"ghost",onclick:async()=>{if(!confirm("Reject and delete this file?"))return;await sb.storage.from("submissions").remove([x.path]);await sb.from("submissions").delete().eq("id",x.id);panel()}},"Reject")))),
+   L.length?null:h("p",{class:"mu"},"Nothing waiting. ✦"));
+ };
+ mount(h("div",{class:"bento"},h("section",{class:"card wide"},h("h2",{},"Admin · review summaries"),out)));panel();
+}
 // decorations
 const bg=$("#bg");for(let i=0;i<(weak?4:9);i++){const e=h("span",{class:"sp",style:`left:${Math.random()*96|0}%;top:${Math.random()*92|0}%;font-size:${14+Math.random()*22|0}px;--d:${4+Math.random()*5|0}s`},i%3?"+":"✦");bg.append(e)}
 bg.append(h("div",{class:"dots",style:"right:6%;top:30%"}),h("div",{class:"dots",style:"left:4%;bottom:12%"}));
