@@ -245,7 +245,7 @@ function cleanNode(n,dp,cnt){n=n||{};cnt.n++;const o={t:clip(n.t,100).trim()||"U
  return o}
 function mapToData(x){const cnt={n:0},tree=cleanNode(Object.assign({},x.tree,{t:x.title}),0,cnt);return{subject:clip(x.title,120),key:x.id,cat:clip(x.subject,80),who:clip(x.contributor,60),ordered:false,nofold:cnt.n<=40,tree}}
 function previewMap(x,back){const d=mapToData(x);d.back=back;prep(d,999);PV=d;location.hash="#/preview"}
-async function openFile(f){const w=window.open("","_blank"),r=await sb.storage.from("mapfiles").createSignedUrl(f.path,300,{download:true});if(r.data){w?w.location=r.data.signedUrl:location.href=r.data.signedUrl}else{w&&w.close();alert(r.error?r.error.message:"Could not open the file")}}
+async function openFile(f){const w=window.open("","_blank"),r=await sb.storage.from("mapfiles").createSignedUrl(f.path,300,{download:f.name||f.path.split("/").pop()});if(r.data){w?w.location=r.data.signedUrl:location.href=r.data.signedUrl}else{w&&w.close();alert(r.error?r.error.message:"Could not open the file")}}
 async function loadMaps(){if(!sb)return;try{const r=await sb.from("community_maps").select("*").eq("status","approved").order("created_at");if(r.error||!r.data||!r.data.length)return;
  r.data.forEach(x=>{const d=mapToData(x);DATA.push(d);prep(d,DATA.length-1)});if(!$("#mv")&&!/^#\/(create|admin|preview)/.test(location.hash))route()}catch(e){}}
 function mapCard(x,refresh){const n=(x.file_paths||[]).length;
