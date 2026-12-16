@@ -268,6 +268,7 @@ async function openFile(f){
     alert("Could not download file: "+e.message);
   }
 }
+ async function loadMaps(){if(!sb)return;try{const r=await sb.from("community_maps").select("*").eq("status","approved").order("created_at");if(r.error||!r.data||!r.data.length)return;
  r.data.forEach(x=>{const d=mapToData(x);DATA.push(d);prep(d,DATA.length-1)});if(!$("#mv")&&!/^#\/(create|admin|preview)/.test(location.hash))route()}catch(e){}}
 function mapCard(x,refresh){const n=(x.file_paths||[]).length;
  return h("div",{class:"card",style:"margin:12px 0"},h("span",{class:"ch"},"🗺 map · "+x.subject),h("h2",{},x.title),h("small",{},x.contributor+" · "+n+" file"+(n==1?"":"s")),
