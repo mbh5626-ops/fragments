@@ -93,6 +93,11 @@ const signed = async (bucket, path) => {
 };
 const oldOpen = openFile;
 openFile = async f => {
+  if (isVideo(f.path)) {
+    // long-lived link so seeking keeps working during the whole video
+    const r = await sb.storage.from("mapfiles").createSignedUrl(f.path, 10800);
+    return r.error ? alert(r.error.message) : play(r.data.signedUrl, true);
+  }
   if (!/\.pdf$/i.test(f.path)) return oldOpen(f);
   const u = await signed("mapfiles", f.path);
   if (u) showPdf(u, f.name);
@@ -109,6 +114,28 @@ community = el => {
       h("button", { class: "ch sp2", onclick: async () => { const u = await signed("submissions", x.path); if (u) showPdf(u, x.title + ".pdf"); } }, "View PDF")))
       : h("small", {}, "No community summaries yet. Be the first to share one.")));
 };
+
+// ---- uploaded videos ----
+const VT = { mp4: "video/mp4", webm: "video/webm", mov: "video/quicktime" };
+const isVideo = p => /\.(mp4|webm|mov)$/i.test(p || "");
+
+// videos go to Cloudinary (these two values are public by design)
+const CLOUD = "rpcynvph", PRESET = "fragments preset name";
+const isCloud = u => String(u || "").startsWith("https://res.cloudinary.com/" + CLOUD + "/video/upload/");
+const cloudUpload = (file, progress) => new Promise((ok, no) => {
+  const x = new XMLHttpRequest(), data = new FormData();
+  data.append("file", file);
+  data.append("upload_preset", PRESET);
+  x.open("POST", "https://api.cloudinary.com/v1_1/" + CLOUD + "/video/upload");
+  x.upload.onprogress = e => e.lengthComputable && progress(Math.round(e.loaded / e.total * 100));
+  x.onload = () => {
+    let r = {};
+    try { r = JSON.parse(x.responseText); } catch (e) {}
+    r.secure_url ? ok(r.secure_url) : no(new Error(r.error ? r.error.message : "upload refused"));
+  };
+  x.onerror = () => no(new Error("no connection"));
+  x.send(data);
+});
 
 // ---- accounts (username only) ----
 async function me() {
@@ -145,35 +172,47 @@ async function store(D, status, msg) {
   const title = D.title.trim(), ups = [], paths = [];
   if (!title) return msg.textContent = "Give your map a title.";
   if (flat(D.root).length > 120) return msg.textContent = "Too many fragments (max 120).";
+  for (const n of flat(D.root)) {
+    if (!n.video || n.video.path) continue;
+    try {
+      n.v = await cloudUpload(n.video, p => msg.textContent = "Uploading video " + p + "%… keep this page open.");
+      n.video = null;
+    } catch (e) { return msg.textContent = "Video upload failed: " + e.message; }
+  }
   const conv = n => {
     const o = { t: n.t.trim() || "Untitled" };
     if (n.n.trim()) o.n = n.n.trim();
     if (+n.m > 0) o.m = Math.round(+n.m);
     if (n.d) o.d = n.d;
     const f = [];
-    if (n.file) {
-      let path = n.file.path;
+    for (const key of ["file", "video"]) {
+      const x = n[key];
+      if (!x) continue;
+      let path = x.path;
       if (!path) {
-        const ext = n.file.name.split(".").pop().toLowerCase();
+        const ext = x.name.split(".").pop().toLowerCase();
         path = "pending/" + crypto.randomUUID() + "." + ext;
-        ups.push([n, path, MT[ext]]);
+        ups.push([n, key, path, MT[ext] || VT[ext]]);
       }
-      f.push({ name: n.file.name.slice(0, 80), path });
+      f.push({ name: x.name.slice(0, 80), path });
     }
     f.push(...(n.extra || []));
+    if (n.v) o.v = n.v;
     if (f.length) { o.f = f; paths.push(...f.map(x => x.path)); }
-    const c = n.c.filter(x => x.t.trim() || x.c.length || x.file).map(conv);
+    const c = n.c.filter(x => x.t.trim() || x.c.length || x.file || x.video || x.v).map(conv);
     if (c.length) o.c = c;
     return o;
   };
-  const c = D.root.filter(x => x.t.trim() || x.c.length || x.file).map(conv);
+  const c = D.root.filter(x => x.t.trim() || x.c.length || x.file || x.video || x.v).map(conv);
   if (status === "pending" && !c.length) return msg.textContent = "Add at least one fragment with a title.";
   if (paths.length > 30) return msg.textContent = "Max 30 files per map.";
   msg.textContent = "Saving…";
-  for (const [n, path, type] of ups) {
-    const r = await sb.storage.from("mapfiles").upload(path, n.file, { contentType: type });
+  for (const [n, key, path, type] of ups) {
+    const x = n[key];
+    msg.textContent = "Uploading " + x.name + "… keep this page open.";
+    const r = await sb.storage.from("mapfiles").upload(path, x, { contentType: type });
     if (r.error) return msg.textContent = "Upload failed: " + r.error.message;
-    n.file = { name: n.file.name, size: n.file.size, path };
+    n[key] = { name: x.name, size: x.size, path };
   }
   const body = { title, subject: D.subject.trim() || "Community", contributor: D.who.trim() || u.name, tree: { t: title, c } };
   const T = sb.from("community_maps"), E = D.edit;
@@ -203,8 +242,12 @@ create = async () => {
   }
 };
 
-const toDraft = n => ({ t: n.t || "", n: n.n || "", m: n.m || "", d: n.d || "", open: false,
-  file: n.f && n.f[0] ? { ...n.f[0], size: 0 } : null, extra: (n.f || []).slice(1), c: (n.c || []).map(toDraft) });
+const toDraft = n => {
+  const all = n.f || [], doc = all.find(f => !isVideo(f.path)), vid = all.find(f => isVideo(f.path));
+  return { v: n.v || "", t: n.t || "", n: n.n || "", m: n.m || "", d: n.d || "", open: false,
+    file: doc ? { ...doc, size: 0 } : null, video: vid ? { ...vid, size: 0 } : null,
+    extra: all.filter(f => f !== doc && f !== vid), c: (n.c || []).map(toDraft) };
+};
 function edit(x) {
   const s = x.pending_revision || x;
   DRAFT = { title: s.title, subject: s.subject, who: s.contributor, root: (s.tree.c || []).map(toDraft), edit: { id: x.id, status: x.status } };
@@ -246,9 +289,9 @@ view = d => {
   if (!d.key || d.key.length !== 36) return;
   const tool = $("#app .tool");
   me().then(async u => {
-    if (!u) return;
     const { data } = await sb.from("community_maps").select("*").eq("id", d.key).maybeSingle();
-    if (data && (u.admin || data.owner_id === u.id)) tool.append(h("button", { onclick: () => edit(data) }, "✎ edit"));
+    if (data) addVideos(d, d.tree, data.tree);
+    if (data && u && (u.admin || data.owner_id === u.id)) tool.append(h("button", { onclick: () => edit(data) }, "✎ edit"));
   });
 };
 const oldAdmin = admin;
@@ -277,5 +320,86 @@ addEventListener("hashchange", route);
 new MutationObserver(() => $$("#app .rw .ch").forEach(c => {
   if (c.textContent.endsWith(" · 0 KB")) c.textContent = c.textContent.slice(0, -7);
 })).observe(app, { childList: true, subtree: true });
+// ---- video explainers (YouTube or Google Drive links) ----
+const embed = url => {
+  if (isCloud(url)) return url;
+  let m = /^https:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})/.exec(url || "");
+  if (m) return "https://www.youtube-nocookie.com/embed/" + m[1];
+  m = /^https:\/\/drive\.google\.com\/file\/d\/([\w-]+)/.exec(url || "");
+  return m ? "https://drive.google.com/file/d/" + m[1] + "/preview" : null;
+};
+// show the video as a button next to the fragment's files
+function addVideos(d, node, raw) {
+  if (embed(raw.v) && !(node.f || []).some(f => f.video)) node.f = [...(node.f || []), { name: "Video explainer", url: raw.v, video: true }];
+  (node.c || []).forEach((k, i) => raw.c && raw.c[i] && addVideos(d, k, raw.c[i]));
+  if (node === d.tree) d.fr = d.nodes.filter(n => n !== d.tree && isFrag(n));
+}
+function play(url, uploaded) {
+  const media = uploaded
+    ? h("video", { src: url, controls: "", playsinline: "", preload: "metadata" })
+    : h("iframe", { src: embed(url), title: "Video explainer", allow: "fullscreen; encrypted-media; picture-in-picture", allowfullscreen: "", referrerpolicy: "strict-origin-when-cross-origin" });
+  if (uploaded) media.onerror = () => alert("This device cannot play this video format. MP4 works best.");
+  const box = h("div", { id: "pdf" }, h("header", {}, h("b", {}, "Video explainer"),
+    !uploaded && h("a", { class: "ghost", href: url, target: "_blank", rel: "noopener" }, "Open original"),
+    h("button", { class: "pk", onclick: () => box.remove() }, "Close")), media);
+  document.body.append(box);
+  addEventListener("hashchange", () => box.remove(), { once: true });
+}
+document.addEventListener("click", e => {
+  const a = e.target.closest("#panel a[download='Video explainer']");
+  if (a && embed(a.getAttribute("href"))) { e.preventDefault(); play(a.getAttribute("href"), isCloud(a.getAttribute("href"))); }
+});
+// add the video button to each row of the editor
+function decorate(els, list) {
+  list.forEach((n, i) => {
+    const w = els[i]; if (!w) return;
+    const rw = w.firstElementChild;
+    if (!rw.dataset.v) {
+      rw.dataset.v = 1;
+      const b = h("button", { class: "sm", onclick: () => {
+        const v = prompt("Paste a YouTube or Google Drive video link. Leave empty to remove it.", n.v || "");
+        if (v === null) return;
+        if (v.trim() && !embed(v.trim())) return alert("Use a YouTube link or a Google Drive file link.");
+        n.v = v.trim();
+        if (n.v) n.video = null;
+        label();
+      } });
+      const pick = h("input", { type: "file", accept: "video/mp4,video/webm,video/quicktime", style: "display:none" });
+      const up = h("button", { class: "sm", onclick: () => {
+        if (!n.video && !isCloud(n.v)) return pick.click();
+        if (confirm("Remove this video?")) { n.video = null; n.v = ""; label(); }
+      } });
+      const label = () => {
+        up.textContent = n.video ? "📹 " + n.video.name.slice(0, 18) + " ✕" : isCloud(n.v) ? "📹 video uploaded ✕" : "📹 upload video";
+        b.textContent = n.v && !isCloud(n.v) ? "🔗 video link added ✓" : "🔗 video link";
+      };
+      pick.onchange = () => {
+        const f = pick.files[0];
+        if (!f) return;
+        if (!VT[f.name.split(".").pop().toLowerCase()]) return alert("Choose an MP4, MOV or WebM video.");
+        if (f.size > 100 * 1048576) return alert("Max 100 MB per video. Record at 720p or trim it.");
+        n.video = f;
+        n.v = "";
+        label();
+        pick.value = "";
+      };
+      label();
+      rw.querySelector(".acts").append(up, b, pick);
+    }
+    if (n.c.length && w.children[1]) decorate(w.children[1].children, n.c);
+  });
+}
+new MutationObserver(() => {
+  const ol = $("#app .ol");
+  if (ol && DRAFT) decorate(ol.children, DRAFT.root);
+  $$("#panel button.f").forEach(x => { if (isVideo(x.textContent)) x.textContent = "▶ Video explainer"; });
+  $$("#panel a[download='Video explainer']").forEach(a => { if (a.textContent[0] !== "▶") a.textContent = "▶ Video explainer"; });
+}).observe(app, { childList: true, subtree: true });
+const vcss = document.createElement("style");
+vcss.textContent = `#panel .pk.f{display:inline-block;margin:6px 6px 0 0}
+#pdf video{width:calc(100% - 20px);max-width:900px;max-height:80%;margin:auto;background:#000}
+#pdf iframe{border:0;width:calc(100% - 20px);max-width:900px;aspect-ratio:16/9;max-height:80%;margin:auto}`;
+document.head.append(vcss);
+
 route();
 })();
