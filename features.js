@@ -86,11 +86,30 @@ async function showPdf(url, name) {
     }
   } catch (e) { pages.textContent = "Could not show this PDF: " + e.message; }
 }
-const signed = async (bucket, path) => {
-  const r = await sb.storage.from(bucket).createSignedUrl(path, 300);
+const signed = async (bucket, path, secs = 300) => {
+  const r = await sb.storage.from(bucket).createSignedUrl(path, secs);
   if (r.error) { alert(r.error.message); return null; }
   return r.data.signedUrl;
 };
+// PowerPoint files are shown with Microsoft's free online viewer
+const isSlides = p => /\.(pptx?|ppsx?)($|\?)/i.test(p || "");
+function showSlides(url, name) {
+  const dl = h("button", { class: "pk" }, "Download");
+  const frame = h("iframe", { src: "https://view.officeapps.live.com/op/embed.aspx?src=" + encodeURIComponent(url), title: name });
+  const note = h("small", { style: "padding:0 10px 8px" }, "Slides open in Microsoft's viewer. Large files may not preview: use Download.");
+  const box = h("div", { id: "pdf" }, h("header", {}, h("b", {}, name), dl,
+    h("button", { class: "ghost", onclick: () => box.remove() }, "Close")), note, frame);
+  dl.onclick = async () => {
+    try {
+      const blob = await (await fetch(url)).blob();
+      const u = URL.createObjectURL(blob);
+      h("a", { href: u, download: name }).click();
+      setTimeout(() => URL.revokeObjectURL(u), 60000);
+    } catch (e) { alert("Download failed: " + e.message); }
+  };
+  document.body.append(box);
+  addEventListener("hashchange", () => box.remove(), { once: true });
+}
 const oldOpen = openFile;
 openFile = async f => {
   if (isVideo(f.path)) {
@@ -98,13 +117,18 @@ openFile = async f => {
     const r = await sb.storage.from("mapfiles").createSignedUrl(f.path, 10800);
     return r.error ? alert(r.error.message) : play(r.data.signedUrl, true);
   }
+  if (isSlides(f.path)) {
+    const u = await signed("mapfiles", f.path, 3600);
+    return u && showSlides(u, f.name.includes(".") ? f.name : f.name + "." + f.path.split(".").pop());
+  }
   if (!/\.pdf$/i.test(f.path)) return oldOpen(f);
   const u = await signed("mapfiles", f.path);
   if (u) showPdf(u, f.name);
 };
 document.addEventListener("click", e => {
   const a = e.target.closest("a[download]");
-  if (a && !a.href.startsWith("blob:") && (/\.pdf($|\?)/i.test(a.href) || /\.pdf$/i.test(a.download || ""))) { e.preventDefault(); showPdf(a.href, a.download || "file.pdf"); }
+  if (a && !a.href.startsWith("blob:") && /\.pdf($|\?)/i.test(a.href)) { e.preventDefault(); showPdf(a.href, a.download || "file.pdf"); }
+  else if (a && isSlides(a.href)) { e.preventDefault(); showSlides(a.href, a.download || a.href.split("/").pop().split("?")[0]); }
 });
 community = el => {
   if (!sb) return;
@@ -121,13 +145,12 @@ const isVideo = p => /\.(mp4|webm|mov)$/i.test(p || "");
 
 // videos go to Cloudinary (these two values are public by design)
 const CLOUD = "rpcynvph", PRESET = "fragments preset name";
-const MAXF = 30; // safety cap on files per title; file sizes are limited only by Cloudinary itself
 const isCloud = u => String(u || "").startsWith("https://res.cloudinary.com/" + CLOUD + "/video/upload/");
-const cloudUpload = (file, progress, kind = "video") => new Promise((ok, no) => {
+const cloudUpload = (file, progress) => new Promise((ok, no) => {
   const x = new XMLHttpRequest(), data = new FormData();
   data.append("file", file);
   data.append("upload_preset", PRESET);
-  x.open("POST", "https://api.cloudinary.com/v1_1/" + CLOUD + "/" + kind + "/upload");
+  x.open("POST", "https://api.cloudinary.com/v1_1/" + CLOUD + "/video/upload");
   x.upload.onprogress = e => e.lengthComputable && progress(Math.round(e.loaded / e.total * 100));
   x.onload = () => {
     let r = {};
@@ -174,16 +197,6 @@ async function store(D, status, msg) {
   if (!title) return msg.textContent = "Give your map a title.";
   if (flat(D.root).length > 120) return msg.textContent = "Too many fragments (max 120).";
   for (const n of flat(D.root)) {
-    if (((n.files || []).length + (n.video || isCloud(n.v) ? 1 : 0)) > MAXF) return msg.textContent = "Max " + MAXF + " files per title: " + (n.t || "Untitled");
-    for (const x of n.files || []) {
-      if (x.url || x.path || !x.file) continue;
-      try {
-        x.url = await cloudUpload(x.file, p => msg.textContent = "Uploading " + x.name + " " + p + "%… keep this page open.", "auto");
-        x.file = null;
-      } catch (e) { return msg.textContent = "File upload failed: " + e.message; }
-    }
-  }
-  for (const n of flat(D.root)) {
     if (!n.video || n.video.path) continue;
     try {
       n.v = await cloudUpload(n.video, p => msg.textContent = "Uploading video " + p + "%… keep this page open.");
@@ -208,14 +221,13 @@ async function store(D, status, msg) {
       f.push({ name: x.name.slice(0, 80), path });
     }
     f.push(...(n.extra || []));
-    for (const x of n.files || []) f.push(x.url ? { name: x.name.slice(0, 80), url: x.url } : { name: x.name.slice(0, 80), path: x.path });
     if (n.v) o.v = n.v;
-    if (f.length) { o.f = f; paths.push(...f.map(x => x.path).filter(Boolean)); }
-    const c = n.c.filter(x => x.t.trim() || x.c.length || x.file || x.video || x.v || (x.files && x.files.length)).map(conv);
+    if (f.length) { o.f = f; paths.push(...f.map(x => x.path)); }
+    const c = n.c.filter(x => x.t.trim() || x.c.length || x.file || x.video || x.v).map(conv);
     if (c.length) o.c = c;
     return o;
   };
-  const c = D.root.filter(x => x.t.trim() || x.c.length || x.file || x.video || x.v || (x.files && x.files.length)).map(conv);
+  const c = D.root.filter(x => x.t.trim() || x.c.length || x.file || x.video || x.v).map(conv);
   if (status === "pending" && !c.length) return msg.textContent = "Add at least one fragment with a title.";
   if (paths.length > 30) return msg.textContent = "Max 30 files per map.";
   msg.textContent = "Saving…";
@@ -255,11 +267,10 @@ create = async () => {
 };
 
 const toDraft = n => {
-  const all = n.f || [], vid = all.find(f => isVideo(f.path));
+  const all = n.f || [], doc = all.find(f => !isVideo(f.path)), vid = all.find(f => isVideo(f.path));
   return { v: n.v || "", t: n.t || "", n: n.n || "", m: n.m || "", d: n.d || "", open: false,
-    file: null, video: vid ? { ...vid, size: 0 } : null, extra: [],
-    files: all.filter(f => f !== vid).map(f => ({ name: f.name || "file", path: f.path, url: f.url, size: 0 })),
-    c: (n.c || []).map(toDraft) };
+    file: doc ? { ...doc, size: 0 } : null, video: vid ? { ...vid, size: 0 } : null,
+    extra: all.filter(f => f !== doc && f !== vid), c: (n.c || []).map(toDraft) };
 };
 function edit(x) {
   const s = x.pending_revision || x;
@@ -333,34 +344,6 @@ addEventListener("hashchange", route);
 new MutationObserver(() => $$("#app .rw .ch").forEach(c => {
   if (c.textContent.endsWith(" · 0 KB")) c.textContent = c.textContent.slice(0, -7);
 })).observe(app, { childList: true, subtree: true });
-// ---- map files: up to 5 per title, Supabase files (old maps) or Cloudinary links ----
-const CLOUD_URL = new RegExp("^https://res\\.cloudinary\\.com/" + CLOUD + "/(?:image|raw|video)/upload/[\\w\\-./%~+@:,]+$");
-cleanNode = (n, dp, cnt) => {
-  n = n || {}; cnt.n++;
-  const o = { t: clip(n.t, 100).trim() || "Untitled" };
-  if (n.n) o.n = clip(n.n, 500);
-  if (n.obj) o.obj = clip(n.obj, 300);
-  const m = Math.round(+n.m);
-  if (m > 0 && m <= 600) o.m = m;
-  if (["easy", "medium", "hard"].includes(n.d)) o.d = n.d;
-  if (Array.isArray(n.f)) {
-    const f = n.f.filter(x => x && (/^pending\/[0-9a-f-]{36}\.[a-z0-9]{2,5}$/.test(x.path || "") || (typeof x.url === "string" && x.url.length < 300 && CLOUD_URL.test(x.url))))
-      .slice(0, MAXF).map(x => x.path ? { name: clip(x.name, 80) || "file", path: x.path } : { name: clip(x.name, 80) || "file", url: x.url });
-    if (f.length) o.f = f;
-  }
-  if (Array.isArray(n.c) && dp < 6) {
-    const seen = {}, c = [];
-    for (const k of n.c.slice(0, 30)) {
-      if (cnt.n >= 150) break;
-      const z = cleanNode(k, dp + 1, cnt), b = z.t;
-      seen[b] = (seen[b] || 0) + 1;
-      if (seen[b] > 1) z.t = b + " (" + seen[b] + ")";
-      c.push(z);
-    }
-    if (c.length) o.c = c;
-  }
-  return o;
-};
 // ---- video explainers (YouTube or Google Drive links) ----
 const embed = url => {
   if (isCloud(url)) return url;
@@ -407,7 +390,7 @@ function decorate(els, list) {
       } });
       const pick = h("input", { type: "file", accept: "video/mp4,video/webm,video/quicktime", style: "display:none" });
       const up = h("button", { class: "sm", onclick: () => {
-        if (!n.video && !isCloud(n.v)) return used() >= MAXF ? alert("Max " + MAXF + " files per title.") : pick.click();
+        if (!n.video && !isCloud(n.v)) return pick.click();
         if (confirm("Remove this video?")) { n.video = null; n.v = ""; label(); }
       } });
       const label = () => {
@@ -418,38 +401,14 @@ function decorate(els, list) {
         const f = pick.files[0];
         if (!f) return;
         if (!VT[f.name.split(".").pop().toLowerCase()]) return alert("Choose an MP4, MOV or WebM video.");
+        if (f.size > 100 * 1048576) return alert("Max 100 MB per video. Record at 720p or trim it.");
         n.video = f;
         n.v = "";
         label();
         pick.value = "";
       };
-      // up to 5 files per title (documents + the video), 50 MB for the whole map
-      n.files = n.files || [];
-      const old = [...rw.querySelectorAll(".acts button")].find(x => x.textContent === "📎 file");
-      if (old) old.style.display = "none";
-      const used = () => n.files.length + (n.video || isCloud(n.v) ? 1 : 0);
-      const fin = h("input", { type: "file", multiple: "", accept: ".pdf,.docx,.pptx,.txt,.png,.jpg,.jpeg", style: "display:none" });
-      const fl = h("div", { class: "fl" });
-      const fb = h("button", { class: "sm", onclick: () => used() >= MAXF ? alert("Max " + MAXF + " files per title.") : fin.click() });
-      const drawFiles = () => {
-        fb.textContent = "📎 files" + (used() ? " (" + used() + ")" : "");
-        fl.replaceChildren(...n.files.map((x, j) => h("span", { class: "ch" }, "📎 " + x.name.slice(0, 26) + (x.size ? " · " + fmtKB(x.size) : "") + " ",
-          h("button", { class: "ch", "aria-label": "Remove file", onclick: () => { n.files.splice(j, 1); drawFiles(); } }, "✕"))));
-      };
-      fin.onchange = () => {
-        for (const f of fin.files) {
-          const ext = (f.name.split(".").pop() || "").toLowerCase();
-          if (!MT[ext]) { alert(f.name + ": allowed files are PDF, Word, PowerPoint, text, PNG or JPG."); continue; }
-          if (used() >= MAXF) { alert("Max " + MAXF + " files per title."); break; }
-          n.files.push({ name: f.name, size: f.size, file: f });
-        }
-        fin.value = "";
-        drawFiles();
-      };
-      drawFiles();
       label();
-      rw.querySelector(".acts").append(fb, up, b, pick, fin);
-      rw.querySelector(".acts").after(fl);
+      rw.querySelector(".acts").append(up, b, pick);
     }
     if (n.c.length && w.children[1]) decorate(w.children[1].children, n.c);
   });
@@ -461,9 +420,9 @@ new MutationObserver(() => {
   $$("#panel a[download='Video explainer']").forEach(a => { if (a.textContent[0] !== "▶") a.textContent = "▶ Video explainer"; });
 }).observe(app, { childList: true, subtree: true });
 const vcss = document.createElement("style");
-vcss.textContent = `.fl{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
-#panel .pk.f{display:inline-block;margin:6px 6px 0 0}
+vcss.textContent = `#panel .pk.f{display:inline-block;margin:6px 6px 0 0}
 #pdf video{width:calc(100% - 20px);max-width:900px;max-height:80%;margin:auto;background:#000}
+#pdf iframe[title$='x'],#pdf iframe[src*='officeapps']{flex:1;max-width:none;max-height:none;aspect-ratio:auto;width:100%}
 #pdf iframe{border:0;width:calc(100% - 20px);max-width:900px;aspect-ratio:16/9;max-height:80%;margin:auto}`;
 document.head.append(vcss);
 
