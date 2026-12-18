@@ -8,6 +8,7 @@ css.textContent = `
 .mc svg{width:10px;height:10px;display:block}
 .mc.v{background:linear-gradient(135deg,#9d7cf4,#f06e9c)}
 .mc.p{background:#e0457f}
+.mc.s{background:#ee7a5a}
 .n.done .mc,.n.rt .mc{background:#fff;color:var(--pk);box-shadow:none}
 .n.hasm{border-color:#f2a7c6}
 #panel .f.fx{display:flex;align-items:center;gap:12px;width:100%;margin:8px 0 0;padding:10px 12px;border:2px solid var(--pl);border-radius:18px;background:var(--cd);color:var(--tx);box-shadow:0 4px 14px rgba(240,110,156,.12);font:inherit;text-align:left;text-decoration:none;cursor:pointer;filter:none;transition:transform .15s,border-color .15s}
@@ -15,6 +16,7 @@ css.textContent = `
 #panel .f.fx .fi{flex:none;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;color:#fff;font-size:12px;font-weight:700;letter-spacing:.02em}
 #panel .f.fx.k-video .fi{background:linear-gradient(135deg,#9d7cf4,#f06e9c);font-size:18px}
 #panel .f.fx.k-pdf .fi{background:#e0457f}
+#panel .f.fx.k-ppt .fi{background:#ee7a5a}
 #panel .f.fx.k-file .fi{background:linear-gradient(135deg,#f8b4cb,#f58bb2)}
 #panel .f.fx .fb{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 #panel .f.fx .fb b{font-size:14px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -30,15 +32,16 @@ html.dark #panel button.act.pk{color:#2a1620}
 `;
 document.head.append(css);
 
-const VID = /\.(mp4|webm|mov)(\?|$)/i, PDF = /\.pdf(\?|$)/i;
+const VID = /\.(mp4|webm|mov)(\?|$)/i, PDF = /\.pdf(\?|$)/i, PPT = /\.pptx?(\?|$)/i;
 const kindOf = f => {
   const a = f.path || "", b = f.name || "", c = f.url || "";
   if (f.video || VID.test(a) || VID.test(b)) return "video";
   if (PDF.test(a) || PDF.test(b) || PDF.test(c)) return "pdf";
+  if (PPT.test(a) || PPT.test(b) || PPT.test(c)) return "ppt";
   return "file";
 };
 const media = n => {
-  const k = { video: false, pdf: false };
+  const k = { video: false, pdf: false, ppt: false };
   (n.f || []).forEach(f => { const t = kindOf(f); if (t !== "file") k[t] = true; });
   return k;
 };
@@ -52,7 +55,7 @@ const icon = d => {
 };
 const PLAY = '<path d="M7 4.5v15l13-7.5z"/>';
 const DOC = '<path d="M6 2h8l5 5v15H6z"/>';
-const chip = kind => h("span", { class: "mc " + (kind === "video" ? "v" : "p") }, icon(kind === "video" ? PLAY : DOC), kind === "video" ? "Video" : "PDF");
+const chip = kind => h("span", { class: "mc " + (kind === "video" ? "v" : kind === "ppt" ? "s" : "p") }, icon(kind === "video" ? PLAY : DOC), kind === "video" ? "Video" : kind === "ppt" ? "Slides" : "PDF");
 
 // ---- tags on the map titles ----
 let CUR = null, timer = 0;
@@ -63,16 +66,16 @@ function tagNodes() {
     const left = parseFloat(b.style.left), top = parseFloat(b.style.top), lab = b.getAttribute("aria-label") || "";
     const n = d.nodes.find(x => x.dp * 250 === left && Math.abs(x.y * 66 - top) < 1 && lab.startsWith(x.t));
     if (!n) return;
-    const k = media(n), s = (k.video ? "v" : "") + (k.pdf ? "p" : "");
+    const k = media(n), s = (k.video ? "v" : "") + (k.pdf ? "p" : "") + (k.ppt ? "s" : "");
     if ((b.dataset.ms || "") === s) return;
     b.dataset.ms = s;
     const sm = b.querySelector("small");
     if (!sm || !s) return;
     const mins = d.key ? n.m : (n.m || 30);
     sm.className = "ms";
-    sm.replaceChildren(...[k.video && chip("video"), k.pdf && chip("pdf"), mins ? mins + " min" : ""].filter(Boolean));
+    sm.replaceChildren(...[k.video && chip("video"), k.pdf && chip("pdf"), k.ppt && chip("ppt"), mins ? mins + " min" : ""].filter(Boolean));
     b.classList.add("hasm");
-    b.setAttribute("aria-label", lab + (k.video ? ", has video" : "") + (k.pdf ? ", has PDF" : ""));
+    b.setAttribute("aria-label", lab + (k.video ? ", has video" : "") + (k.pdf ? ", has PDF" : "") + (k.ppt ? ", has slides" : ""));
   });
 }
 function watch() {
@@ -95,13 +98,13 @@ function dressPanel() {
     if (el.querySelector(".fi")) return;
     const txt = el.textContent.replace(/^(?:⬇|📎|▶)\s*/u, "").trim();
     const name = el.tagName === "A" ? (el.getAttribute("download") || txt) : txt;
-    const kind = name === "Video explainer" || VID.test(name) ? "video" : PDF.test(name) ? "pdf" : "file";
+    const kind = /^Video explainer/.test(name) || VID.test(name) ? "video" : PDF.test(name) ? "pdf" : PPT.test(name) ? "ppt" : "file";
     const local = el.tagName === "SPAN";
     const ext = (name.split(".").pop() || "").toUpperCase().slice(0, 4);
-    const tag = kind === "video" ? "▶" : kind === "pdf" ? "PDF" : (ext || "FILE");
-    const title = kind === "video" ? "Video explainer" : name;
-    const sub = local ? "Attached file (preview)" : kind === "video" ? "Watch it here on screen" : kind === "pdf" ? "Read it here on screen" : "Tap to download";
-    const act = kind === "video" ? "Watch" : kind === "pdf" ? "Read" : "Get";
+    const tag = kind === "video" ? "▶" : kind === "pdf" ? "PDF" : kind === "ppt" ? "PPT" : (ext || "FILE");
+    const title = /^Video explainer/.test(name) ? name : kind === "video" ? "Video explainer" : name;
+    const sub = local ? "Attached file (preview)" : kind === "video" ? "Watch it here on screen" : kind === "pdf" ? "Read it here on screen" : kind === "ppt" ? "View the slides here" : "Tap to download";
+    const act = kind === "video" ? "Watch" : kind === "pdf" ? "Read" : kind === "ppt" ? "View" : "Get";
     el.classList.add("fx", "k-" + kind);
     el.replaceChildren(h("span", { class: "fi" }, tag), h("span", { class: "fb" }, h("b", {}, title), h("small", {}, sub)), local ? null : h("span", { class: "fa" }, act));
   });
