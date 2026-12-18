@@ -3,6 +3,6 @@ window.FRAGMENTS_CONFIG = { url: "https://bfjaqnminxfgjscuvqxd.supabase.co", key
 // Loads the add-on (accounts, drafts, dark mode, PDF viewer) after the page script has run.
 addEventListener("DOMContentLoaded", () => {
   const s = document.createElement("script");
-  s.src = "features.js?v=6";
+  s.src = "features.js?v=7";
   document.head.appendChild(s);
 });

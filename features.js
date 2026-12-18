@@ -198,11 +198,13 @@ async function store(D, status, msg) {
   if (!title) return msg.textContent = "Give your map a title.";
   if (flat(D.root).length > 120) return msg.textContent = "Too many fragments (max 120).";
   for (const n of flat(D.root)) {
-    if (!n.video || n.video.path) continue;
-    try {
-      n.v = await cloudUpload(n.video, p => msg.textContent = "Uploading video " + p + "%… keep this page open.");
-      n.video = null;
-    } catch (e) { return msg.textContent = "Video upload failed: " + e.message; }
+    const list = n.vs || [];
+    for (let i = 0; i < list.length; i++) {
+      if (typeof list[i] === "string") continue;
+      try {
+        list[i] = await cloudUpload(list[i], p => msg.textContent = "Uploading video " + p + "%… keep this page open.");
+      } catch (e) { return msg.textContent = "Video upload failed: " + e.message; }
+    }
   }
   const conv = n => {
     const o = { t: n.t.trim() || "Untitled" };
@@ -222,13 +224,14 @@ async function store(D, status, msg) {
       f.push({ name: x.name.slice(0, 80), path });
     }
     f.push(...(n.extra || []));
-    if (n.v) o.v = n.v;
+    const vl = (n.vs || []).filter(x => typeof x === "string" && embed(x));
+    if (vl.length) { o.v = vl[0]; if (vl.length > 1) o.vs = vl.slice(1); }
     if (f.length) { o.f = f; paths.push(...f.map(x => x.path).filter(Boolean)); }
-    const c = n.c.filter(x => x.t.trim() || x.c.length || x.file || x.video || x.v).map(conv);
+    const c = n.c.filter(x => x.t.trim() || x.c.length || x.file || x.video || (x.vs && x.vs.length)).map(conv);
     if (c.length) o.c = c;
     return o;
   };
-  const c = D.root.filter(x => x.t.trim() || x.c.length || x.file || x.video || x.v).map(conv);
+  const c = D.root.filter(x => x.t.trim() || x.c.length || x.file || x.video || (x.vs && x.vs.length)).map(conv);
   if (status === "pending" && !c.length) return msg.textContent = "Add at least one fragment with a title.";
   if (paths.length > 30) return msg.textContent = "Max 30 files per map.";
   msg.textContent = "Saving…";
@@ -269,7 +272,7 @@ create = async () => {
 
 const toDraft = n => {
   const all = n.f || [], doc = all.find(f => !isVideo(f.path)), vid = all.find(f => isVideo(f.path));
-  return { v: n.v || "", t: n.t || "", n: n.n || "", m: n.m || "", d: n.d || "", open: false,
+  return { vs: [n.v, ...(n.vs || [])].filter(Boolean), t: n.t || "", n: n.n || "", m: n.m || "", d: n.d || "", open: false,
     file: doc ? { ...doc, size: 0 } : null, video: vid ? { ...vid, size: 0 } : null,
     extra: all.filter(f => f !== doc && f !== vid), c: (n.c || []).map(toDraft) };
 };
@@ -356,7 +359,9 @@ const embed = url => {
 };
 // show the video as a button next to the fragment's files
 function addVideos(d, node, raw) {
-  if (embed(raw.v) && !(node.f || []).some(f => f.video)) node.f = [...(node.f || []), { name: "Video explainer", url: raw.v, video: true }];
+  [raw.v, ...(Array.isArray(raw.vs) ? raw.vs : [])].filter(u => embed(u)).slice(0, 8).forEach((u, i) => {
+    if (!(node.f || []).some(f => f.url === u)) node.f = [...(node.f || []), { name: i ? "Video explainer " + (i + 1) : "Video explainer", url: u, video: true }];
+  });
   (node.c || []).forEach((k, i) => raw.c && raw.c[i] && addVideos(d, k, raw.c[i]));
   if (node === d.tree) d.fr = d.nodes.filter(n => n !== d.tree && isFrag(n));
 }
@@ -372,7 +377,7 @@ function play(url, uploaded) {
   addEventListener("hashchange", () => box.remove(), { once: true });
 }
 document.addEventListener("click", e => {
-  const a = e.target.closest("#panel a[download='Video explainer']");
+  const a = e.target.closest("#panel a[download^='Video explainer']");
   if (a && embed(a.getAttribute("href"))) { e.preventDefault(); play(a.getAttribute("href"), isCloud(a.getAttribute("href"))); }
 });
 // add the video button to each row of the editor
@@ -382,35 +387,36 @@ function decorate(els, list) {
     const rw = w.firstElementChild;
     if (!rw.dataset.v) {
       rw.dataset.v = 1;
-      const b = h("button", { class: "sm", onclick: () => {
-        const v = prompt("Paste a YouTube or Google Drive video link. Leave empty to remove it.", n.v || "");
-        if (v === null) return;
-        if (v.trim() && !embed(v.trim())) return alert("Use a YouTube link or a Google Drive file link.");
-        n.v = v.trim();
-        if (n.v) n.video = null;
-        label();
-      } });
-      const pick = h("input", { type: "file", accept: "video/mp4,video/webm,video/quicktime", style: "display:none" });
-      const up = h("button", { class: "sm", onclick: () => {
-        if (!n.video && !isCloud(n.v)) return pick.click();
-        if (confirm("Remove this video?")) { n.video = null; n.v = ""; label(); }
-      } });
-      const label = () => {
-        up.textContent = n.video ? "📹 " + n.video.name.slice(0, 18) + " ✕" : isCloud(n.v) ? "📹 video uploaded ✕" : "📹 upload video";
-        b.textContent = n.v && !isCloud(n.v) ? "🔗 video link added ✓" : "🔗 video link";
+      n.vs = n.vs || [];
+      const list = h("span", { style: "display:contents" });
+      const draw = () => {
+        list.replaceChildren(...n.vs.map((it, i) => h("button", { class: "sm", title: "Remove this video", onclick: () => {
+          if (confirm("Remove this video?")) { n.vs.splice(i, 1); draw(); }
+        } }, "🎞 " + (typeof it === "string" ? (isCloud(it) ? "uploaded" : "link") + " " + (i + 1) : it.name.slice(0, 16)) + " ✕")));
       };
+      const room = () => n.vs.length >= 6 ? (alert("Up to 6 videos per fragment."), false) : true;
+      const pick = h("input", { type: "file", multiple: "", accept: "video/mp4,video/webm,video/quicktime", style: "display:none" });
       pick.onchange = () => {
-        const f = pick.files[0];
-        if (!f) return;
-        if (!VT[f.name.split(".").pop().toLowerCase()]) return alert("Choose an MP4, MOV or WebM video.");
-        if (f.size > 100 * 1048576) return alert("Max 100 MB per video. Record at 720p or trim it.");
-        n.video = f;
-        n.v = "";
-        label();
+        for (const f of pick.files) {
+          if (!room()) break;
+          if (!VT[f.name.split(".").pop().toLowerCase()]) { alert(f.name + ": choose an MP4, MOV or WebM video."); continue; }
+          if (f.size > 100 * 1048576) { alert(f.name + " is over 100 MB. Record at 720p or trim it."); continue; }
+          n.vs.push(f);
+        }
         pick.value = "";
+        draw();
       };
-      label();
-      rw.querySelector(".acts").append(up, b, pick);
+      const add = h("button", { class: "sm", onclick: () => pick.click() }, "📹 add video");
+      const link = h("button", { class: "sm", onclick: () => {
+        if (!room()) return;
+        const v = (prompt("Paste a YouTube or Google Drive video link.") || "").trim();
+        if (!v) return;
+        if (!embed(v)) return alert("Use a YouTube link or a Google Drive file link.");
+        n.vs.push(v);
+        draw();
+      } }, "🔗 add video link");
+      draw();
+      rw.querySelector(".acts").append(add, link, list, pick);
     }
     if (n.c.length && w.children[1]) decorate(w.children[1].children, n.c);
   });
@@ -419,7 +425,7 @@ new MutationObserver(() => {
   const ol = $("#app .ol");
   if (ol && DRAFT) decorate(ol.children, DRAFT.root);
   $$("#panel button.f").forEach(x => { if (isVideo(x.textContent)) x.textContent = "▶ Video explainer"; });
-  $$("#panel a[download='Video explainer']").forEach(a => { if (a.textContent[0] !== "▶") a.textContent = "▶ Video explainer"; });
+  $$("#panel a[download^='Video explainer']").forEach(a => { if (a.textContent[0] !== "▶") a.textContent = "▶ " + a.getAttribute("download"); });
 }).observe(app, { childList: true, subtree: true });
 const vcss = document.createElement("style");
 vcss.textContent = `#panel .pk.f{display:inline-block;margin:6px 6px 0 0}
@@ -471,7 +477,7 @@ function tagTitles() {
 setInterval(tagTitles, 700);
 
 // small build label (bottom-left) so we can tell which version a phone is running
-const BUILD = 6;
+const BUILD = 7;
 const stampEl = h("small", { style: "position:fixed;left:8px;bottom:4px;z-index:2;font-size:10px;opacity:.55;pointer-events:none" });
 document.body.append(stampEl);
 const stamp = () => {
