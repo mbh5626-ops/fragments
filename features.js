@@ -92,11 +92,11 @@ const signed = async (bucket, path, secs = 300) => {
   return r.data.signedUrl;
 };
 // PowerPoint files are shown with Microsoft's free online viewer
-const isSlides = p => /\.(pptx?|ppsx?)($|\?)/i.test(p || "");
+const isSlides = p => /\.(pptx?|ppsx?|docx?)($|\?)/i.test(p || "");
 function showSlides(url, name) {
   const dl = h("button", { class: "pk" }, "Download");
   const frame = h("iframe", { src: "https://view.officeapps.live.com/op/embed.aspx?src=" + encodeURIComponent(url), title: name });
-  const note = h("small", { style: "padding:0 10px 8px" }, "Slides open in Microsoft's viewer. Large files may not preview: use Download.");
+  const note = h("small", { style: "padding:0 10px 8px" }, "Opens in Microsoft's viewer. If it stays blank, use Download.");
   const box = h("div", { id: "pdf" }, h("header", {}, h("b", {}, name), dl,
     h("button", { class: "ghost", onclick: () => box.remove() }, "Close")), note, frame);
   dl.onclick = async () => {
@@ -105,7 +105,7 @@ function showSlides(url, name) {
       const u = URL.createObjectURL(blob);
       h("a", { href: u, download: name }).click();
       setTimeout(() => URL.revokeObjectURL(u), 60000);
-    } catch (e) { alert("Download failed: " + e.message); }
+    } catch (e) { window.open(url, "_blank", "noopener"); }
   };
   document.body.append(box);
   addEventListener("hashchange", () => box.remove(), { once: true });
@@ -222,7 +222,7 @@ async function store(D, status, msg) {
     }
     f.push(...(n.extra || []));
     if (n.v) o.v = n.v;
-    if (f.length) { o.f = f; paths.push(...f.map(x => x.path)); }
+    if (f.length) { o.f = f; paths.push(...f.map(x => x.path).filter(Boolean)); }
     const c = n.c.filter(x => x.t.trim() || x.c.length || x.file || x.video || x.v).map(conv);
     if (c.length) o.c = c;
     return o;
@@ -426,5 +426,28 @@ vcss.textContent = `#panel .pk.f{display:inline-block;margin:6px 6px 0 0}
 #pdf iframe{border:0;width:calc(100% - 20px);max-width:900px;aspect-ratio:16/9;max-height:80%;margin:auto}`;
 document.head.append(vcss);
 
+// ---- keep files hosted on your Cloudinary account ----
+// The main page's cleanNode() drops every file that is not a Supabase path, which hid these.
+// Only links inside your own Cloudinary account are kept, so nobody can inject other links.
+const TRUST = "https://res.cloudinary.com/" + CLOUD + "/";
+const oldClean = cleanNode;
+cleanNode = (n, dp, cnt) => {
+  const o = oldClean(n, dp, cnt);
+  const u = ((n && n.f) || []).filter(x => x && typeof x.url === "string" && x.url.startsWith(TRUST) && !x.url.includes('"'))
+    .slice(0, 12).map(x => ({ name: String(x.name || "file").slice(0, 80), url: x.url }));
+  if (u.length) o.f = [...(o.f || []), ...u];
+  return o;
+};
+// maps that loaded before this script did are rebuilt with their files
+(async () => {
+  if (!sb) return;
+  const r = await sb.from("community_maps").select("*").eq("status", "approved").order("created_at");
+  let n = 0;
+  (r.data || []).forEach(x => {
+    const d = DATA.find(z => z.key === x.id);
+    if (d) { Object.assign(d, mapToData(x)); prep(d, d.i); n++; }
+  });
+  if (n && !/^#\/(create|admin|preview|mine)/.test(location.hash)) route();
+})();
 route();
 })();
