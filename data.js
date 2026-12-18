@@ -34,3 +34,14 @@ const DATA=[
  {t:"Chapter 1",f:T,c:[{t:"Lesson 1.1",f:T,m:20},{t:"Lesson 1.2",n:"Another test note.",m:20,r:["Lesson 1.1"]}]},
  {t:"Chapter 2",f:T,m:30,r:["Lesson 1.2"]}]}}
 ];
+
+// ===== Loads the extra scripts after the page has started (keep this at the bottom) =====
+addEventListener("DOMContentLoaded", () => {
+  ["features.js", "design.js"].forEach(src => {
+    if (document.querySelector('script[src*="' + src + '"]')) return;
+    const s = document.createElement("script");
+    s.src = src;
+    s.async = false;
+    document.body.append(s);
+  });
+});
