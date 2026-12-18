@@ -426,6 +426,15 @@ vcss.textContent = `#panel .pk.f{display:inline-block;margin:6px 6px 0 0}
 #pdf iframe{border:0;width:calc(100% - 20px);max-width:900px;aspect-ratio:16/9;max-height:80%;margin:auto}`;
 document.head.append(vcss);
 
+// small build label (bottom-left) so we can tell which version a phone is running
+const BUILD = 5;
+const stampEl = h("small", { style: "position:fixed;left:8px;bottom:4px;z-index:2;font-size:10px;opacity:.55;pointer-events:none" });
+document.body.append(stampEl);
+const stamp = () => {
+  const linked = DATA.reduce((t, d) => t + (d.nodes || []).reduce((c, n) => c + (n.f || []).filter(f => f.url && String(f.url).startsWith(TRUST)).length, 0), 0);
+  stampEl.textContent = "build " + BUILD + " · linked files " + linked;
+};
+setInterval(() => { if (typeof TRUST !== "undefined") stamp(); }, 3000);
 // ---- keep files hosted on your Cloudinary account ----
 // The main page's cleanNode() drops every file that is not a Supabase path, which hid these.
 // Only links inside your own Cloudinary account are kept, so nobody can inject other links.
@@ -448,6 +457,7 @@ cleanNode = (n, dp, cnt) => {
     if (d) { Object.assign(d, mapToData(x)); prep(d, d.i); n++; }
   });
   if (n && !/^#\/(create|admin|preview|mine)/.test(location.hash)) route();
+  stamp();
 })();
 route();
 })();
