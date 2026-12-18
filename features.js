@@ -1,6 +1,7 @@
 // Fragments add-on: dark mode, username accounts, drafts, editing, PDF viewer.
 // Loaded after the main script in index.html; it extends the existing functions.
 (() => {
+let CURF = null;
 const css = document.createElement("style");
 css.textContent = `
 .thm{border:0;border-radius:50%;width:38px;height:38px;flex:none;background:var(--pl);color:var(--pk);cursor:pointer;display:grid;place-items:center}
@@ -310,6 +311,7 @@ async function mine() {
 const oldView = view;
 view = d => {
   oldView(d);
+  CURF = d;
   if (!d.key || d.key.length !== 36) return;
   const tool = $("#app .tool");
   me().then(async u => {
@@ -426,13 +428,55 @@ vcss.textContent = `#panel .pk.f{display:inline-block;margin:6px 6px 0 0}
 #pdf iframe{border:0;width:calc(100% - 20px);max-width:900px;aspect-ratio:16/9;max-height:80%;margin:auto}`;
 document.head.append(vcss);
 
+// ---- PDF / video tags on map titles ----
+// design.js already does this; this is a backup for titles it misses, and it also tags
+// folded groups whose files are inside them (shown a little fainter).
+const kindsOf = n => {
+  const k = { video: false, pdf: false };
+  (n.f || []).forEach(f => {
+    const t = (f.path || "") + " " + (f.name || "") + " " + (f.url || "");
+    if (f.video || /\.(mp4|webm|mov)(\?|\s|$)/i.test(t)) k.video = true;
+    else if (/\.pdf(\?|\s|$)/i.test(t)) k.pdf = true;
+  });
+  return k;
+};
+const deepKinds = n => {
+  const k = kindsOf(n);
+  (n.c || []).forEach(c => { const q = deepKinds(c); k.video = k.video || q.video; k.pdf = k.pdf || q.pdf; });
+  return k;
+};
+function tagTitles() {
+  const d = CURF, w = $("#world");
+  if (!d || !w || !d.nodes) return;
+  w.querySelectorAll("button.n").forEach(b => {
+    if (b.querySelector(".mc")) return;
+    const left = parseFloat(b.style.left), top = parseFloat(b.style.top), lab = b.getAttribute("aria-label") || "";
+    const c = d.nodes.filter(x => x.dp !== undefined && lab.startsWith(x.t));
+    const n = c.find(x => x.dp * 250 === left && Math.abs(x.y * 66 - top) < 1) || (c.length === 1 ? c[0] : null);
+    if (!n) return;
+    const own = kindsOf(n), mine = own.video || own.pdf, k = mine ? own : deepKinds(n);
+    if (!k.video && !k.pdf) return;
+    const sm = b.querySelector("small");
+    if (!sm) return;
+    const key = (k.video ? "v" : "") + (k.pdf ? "p" : "") + (mine ? "" : "i");
+    if (sm.dataset.t === key) return;
+    sm.dataset.t = key;
+    sm.querySelectorAll(".mt").forEach(x => x.remove());
+    sm.classList.add("ms");
+    const chip = (cls, txt) => h("span", { class: "mc mt " + cls, style: mine ? "" : "opacity:.65", title: mine ? "" : "Inside this group" }, txt);
+    sm.prepend(...[k.video && chip("v", "▶ Video"), k.pdf && chip("p", "PDF")].filter(Boolean));
+    b.classList.add("hasm");
+  });
+}
+setInterval(tagTitles, 700);
+
 // small build label (bottom-left) so we can tell which version a phone is running
-const BUILD = 5;
+const BUILD = 6;
 const stampEl = h("small", { style: "position:fixed;left:8px;bottom:4px;z-index:2;font-size:10px;opacity:.55;pointer-events:none" });
 document.body.append(stampEl);
 const stamp = () => {
   const linked = DATA.reduce((t, d) => t + (d.nodes || []).reduce((c, n) => c + (n.f || []).filter(f => f.url && String(f.url).startsWith(TRUST)).length, 0), 0);
-  stampEl.textContent = "build " + BUILD + " · linked files " + linked;
+  stampEl.textContent = "build " + BUILD + " · linked files " + linked + " · tags " + document.querySelectorAll("#world .mc").length;
 };
 setInterval(() => { if (typeof TRUST !== "undefined") stamp(); }, 3000);
 // ---- keep files hosted on your Cloudinary account ----
