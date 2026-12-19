@@ -13,6 +13,7 @@ css.textContent = `
 #qz .stack{display:flex;flex-direction:column;gap:8px}
 #qz input,#qz textarea,#qz select{font:inherit;color:var(--tx);background:var(--cd);border:2px solid var(--pl);border-radius:14px;padding:10px 12px;width:100%;box-sizing:border-box}
 #qz input[type=radio]{width:auto;flex:none;accent-color:var(--pk)}
+#qz .qc>b,#qz .qm div{white-space:pre-line}
 #qz .qc{background:var(--cd);border:1px solid var(--pl);border-radius:20px;padding:14px;margin:10px 0}
 #qz .qo{display:flex;align-items:center;gap:10px;padding:10px 12px;margin-top:8px;border:2px solid var(--pl);border-radius:14px;cursor:pointer}
 #qz .qo.ok{border-color:#3cb371;background:rgba(60,179,113,.16)}
