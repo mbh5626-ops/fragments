@@ -74,6 +74,9 @@ async function listView(type, id, label) {
   show("Quizzes", h("p", { class: "mu" }, "Loading…"));
   const r = await sb.from("quizzes").select("id,title,contributor,questions").eq("target_type", type).eq("target_id", String(id)).eq("status", "approved").order("created_at");
   const list = r.error ? [] : r.data || [];
+  const u = await getUser();
+  const dr = u ? await sb.from("quizzes").select("id,title,questions").eq("owner_id", u.id).eq("status", "draft").eq("target_type", type).eq("target_id", String(id)).order("created_at") : null;
+  const drafts = dr && !dr.error ? dr.data || [] : [];
   show("Quizzes · " + clip(label, 40),
     r.error ? h("p", { class: "mu" }, "Could not load quizzes: " + r.error.message) : null,
     list.length ? list.map(q => h("div", { class: "qc" }, h("b", {}, q.title),
@@ -81,8 +84,15 @@ async function listView(type, id, label) {
       h("button", { class: "pk", style: "margin-top:8px", onclick: () => takeView(q, () => listView(type, id, label)) }, "Start")))
       : h("p", { class: "mu" }, "No quizzes yet. Be the first to make one!"),
     h("button", { class: "ghost", onclick: () => makeView(type, id, label) }, "➕ Make a quiz"),
+    drafts.length ? h("h3", { style: "margin:16px 0 0" }, "Your drafts") : null,
+    drafts.map(x => draftCard(x, () => makeView(type, id, label, x), () => listView(type, id, label))),
     h("p", { class: "mu" }, "Quizzes made by students appear here after the site owner approves them."));
 }
+
+const draftCard = (x, cont, refresh, where) => h("div", { class: "qc" }, h("b", {}, x.title),
+  h("div", {}, h("small", {}, "Draft · " + x.questions.length + " question" + (x.questions.length == 1 ? "" : "s") + (where ? " · for: " + where : ""))),
+  h("div", { class: "qr" }, h("button", { class: "pk", onclick: cont }, "Continue"),
+    h("button", { class: "ghost", onclick: async () => { if (!confirm("Delete this draft?")) return; const d = await sb.from("quizzes").delete().eq("id", x.id); d.error ? alert(d.error.message) : refresh(); } }, "Delete")));
 
 // ---- taking a quiz ----
 function takeView(q, back) {
@@ -106,6 +116,7 @@ function takeView(q, back) {
   const check = () => {
     let ok = 0, tot = 0;
     q.questions.forEach((x, i) => {
+      if (x.exp && !body[i].expDone) { body[i].expDone = 1; body[i].append(h("div", { class: "qm", dir: "auto" }, h("small", {}, "Explanation"), h("div", {}, x.exp))); }
       if (x.type === "open") { body[i].modelBox.style.display = ""; return; }
       tot++;
       body[i].querySelectorAll("label.qo").forEach((l, j) => {
@@ -123,11 +134,11 @@ function takeView(q, back) {
 
 // ---- making a quiz ----
 const newQ = t => t === "mc" ? { type: "mc", q: "", options: ["", "", "", ""], answer: 0 } : t === "tf" ? { type: "tf", q: "", answer: 0 } : { type: "open", q: "", model: "" };
-async function makeView(type, id, label) {
+async function makeView(type, id, label, draft) {
   const u = await getUser();
   if (!u) return loginView(() => makeView(type, id, label));
   const name = clip((u.user_metadata && u.user_metadata.username) || "admin", 40);
-  const state = { title: "", qs: [newQ("mc")] };
+  const state = draft ? { id: draft.id, title: draft.title === "Untitled draft" ? "" : draft.title, qs: (draft.questions.length ? draft.questions : [newQ("mc")]).map(x => ({ ...newQ(x.type), ...x })) } : { title: "", qs: [newQ("mc")] };
   const msg = h("small", {});
   const draw = () => {
     const ti = h("input", { placeholder: "Quiz title, e.g. Chapter 2 check", maxlength: 120, oninput: e => state.title = e.target.value });
@@ -159,6 +170,18 @@ async function makeView(type, id, label) {
       return h("div", { class: "qc" }, ...parts);
     });
     const btn = h("button", { class: "pk" }, "Send for review");
+    const dbtn = h("button", { class: "ghost" }, "💾 Save draft");
+    dbtn.onclick = async () => {
+      if (!state.qs.length) state.qs.push(newQ("mc"));
+      const row = { title: clip(state.title, 120) || "Untitled draft", status: "draft", questions: state.qs.map(x => x.type === "open" ? { type: "open", q: clip(x.q, 300), model: clip(x.model, 600) } : x.type === "tf" ? { type: "tf", q: clip(x.q, 300), answer: x.answer === 1 ? 1 : 0 } : { type: "mc", q: clip(x.q, 300), options: x.options.slice(0, 6).map(o => clip(o, 150)), answer: x.answer | 0 }) };
+      dbtn.disabled = true; msg.textContent = "Saving draft…";
+      const r = state.id ? await sb.from("quizzes").update(row).eq("id", state.id).select("id")
+        : await sb.from("quizzes").insert({ owner_id: u.id, target_type: type, target_id: String(id), contributor: name, ...row }).select("id");
+      dbtn.disabled = false;
+      if (r.error) return msg.textContent = "Could not save the draft: " + r.error.message;
+      if (!state.id && r.data && r.data[0]) state.id = r.data[0].id;
+      msg.textContent = "Draft saved. You can finish it any time from the Quizzes window.";
+    };
     btn.onclick = async () => {
       const title = clip(state.title, 120);
       if (!title) return msg.textContent = "Give your quiz a title.";
@@ -177,7 +200,9 @@ async function makeView(type, id, label) {
         }
       }
       btn.disabled = true; msg.textContent = "Sending…";
-      const r = await sb.from("quizzes").insert({ owner_id: u.id, target_type: type, target_id: String(id), title, contributor: name, questions: out, status: "pending" }).select("id");
+      const r = state.id
+        ? await sb.from("quizzes").update({ title, questions: out, status: "pending" }).eq("id", state.id).select("id")
+        : await sb.from("quizzes").insert({ owner_id: u.id, target_type: type, target_id: String(id), title, contributor: name, questions: out, status: "pending" }).select("id");
       btn.disabled = false;
       if (r.error) return msg.textContent = "Could not send: " + r.error.message;
       let live = false;
@@ -189,7 +214,7 @@ async function makeView(type, id, label) {
       h("div", { class: "qr" }, h("button", { class: "ghost", onclick: () => { state.qs.push(newQ("mc")); draw(); } }, "+ Multiple choice"),
         h("button", { class: "ghost", onclick: () => { state.qs.push(newQ("tf")); draw(); } }, "+ True/False"),
         h("button", { class: "ghost", onclick: () => { state.qs.push(newQ("open")); draw(); } }, "+ Written question")),
-      h("div", { class: "qr" }, btn, h("button", { class: "ghost", onclick: () => listView(type, id, label) }, "Cancel")), msg);
+      h("div", { class: "qr" }, btn, dbtn, h("button", { class: "ghost", onclick: () => listView(type, id, label) }, "Close")), msg);
   };
   draw();
 }
@@ -221,6 +246,15 @@ async function summariesPage() {
   if (location.hash !== "#/summaries") return;
   if (s.error) return list.replaceChildren(h("p", { class: "mu" }, "Could not load summaries: " + s.error.message));
   const rows = s.data || [], counts = {};
+  getUser().then(async u => {
+    if (!u) return;
+    const dr = await sb.from("quizzes").select("id,title,target_type,target_id,questions").eq("owner_id", u.id).eq("status", "draft").order("created_at");
+    if (dr.error || !(dr.data || []).length || location.hash !== "#/summaries") return;
+    const where = x => x.target_type === "map" ? ((DATA.find(d => (d.key || d.subject) === x.target_id) || {}).subject || "a map") : ((rows.find(r => r.id === x.target_id) || {}).title || "a summary");
+    const box = h("section", { class: "card wide" }, h("h2", {}, "Your quiz drafts"), h("p", { class: "mu" }, "Unfinished quizzes. Continue them any time."));
+    dr.data.forEach(x => box.append(draftCard(x, () => makeView(x.target_type, x.target_id, where(x), x), () => { close(); summariesPage(); }, where(x))));
+    $("#app .bento").append(box);
+  });
   (z.data || []).forEach(x => counts[x.target_id] = (counts[x.target_id] || 0) + 1);
   const subjects = [...new Set(rows.map(x => x.subject))].sort();
   subj.replaceChildren(h("option", { value: "" }, "All subjects"), ...subjects.map(x => h("option", { value: x }, x)));
