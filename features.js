@@ -136,7 +136,9 @@ community = el => {
   sb.from("submissions").select("*").eq("status", "approved").order("created_at", { ascending: false }).then(({ data }) =>
     fill(el, (data || []).length ? data.map(x => h("div", { class: "row", style: "margin:10px 0" },
       h("span", { class: "ch" }, x.subject), h("b", {}, x.title), h("small", {}, "by " + x.contributor),
-      h("button", { class: "ch sp2", onclick: async () => { const u = await signed("submissions", x.path); if (u) showPdf(u, x.title + ".pdf"); } }, "View PDF")))
+      SUBVID(x.path)
+        ? h("button", { class: "ch sp2", onclick: () => { const u = x.path.slice(8); isCloud(u) ? play(u, true) : alert("This video link is not valid."); } }, "▶ Watch video")
+        : h("button", { class: "ch sp2", onclick: async () => { const u = await signed("submissions", x.path); if (u) showPdf(u, x.title + ".pdf"); } }, "View PDF")))
       : h("small", {}, "No community summaries yet. Be the first to share one.")));
 };
 
@@ -365,6 +367,55 @@ function addVideos(d, node, raw) {
   (node.c || []).forEach((k, i) => raw.c && raw.c[i] && addVideos(d, k, raw.c[i]));
   if (node === d.tree) d.fr = d.nodes.filter(n => n !== d.tree && isFrag(n));
 }
+const SUBVID = p => typeof p === "string" && p.startsWith("pending/https://");
+if (sb) {
+  const origFrom = sb.storage.from.bind(sb.storage);
+  sb.storage.from = bucket => {
+    const b = origFrom(bucket);
+    if (bucket !== "submissions") return b;
+    return new Proxy(b, { get: (t, k) => {
+      if (k === "createSignedUrl") return (p, secs) => SUBVID(p)
+        ? Promise.resolve(isCloud(p.slice(8)) ? { data: { signedUrl: p.slice(8) }, error: null } : { data: null, error: { message: "Not a valid video link" } })
+        : t.createSignedUrl(p, secs);
+      if (k === "remove") return ps => { const rest = ps.filter(p => !SUBVID(p)); return rest.length ? t.remove(rest) : Promise.resolve({ data: [], error: null }); };
+      const v = t[k]; return typeof v === "function" ? v.bind(t) : v;
+    } });
+  };
+}
+shareCard = () => {
+  const sub = h("select", {}, ...DATA.map(d => h("option", { value: d.subject }, d.subject)), h("option", { value: "__new" }, "+ new subject")),
+    newSub = h("input", { placeholder: "new subject name", style: "display:none" }), nm = h("input", { placeholder: "your name (optional)" }),
+    tt = h("input", { placeholder: "title, e.g. Romantic period notes" }), ds = h("input", { placeholder: "one line about it (optional)" }),
+    fi = h("input", { type: "file", accept: "application/pdf,video/mp4,video/webm,video/quicktime,.pdf,.mp4,.webm,.mov" }),
+    msg = h("small", {}), btn = h("button", { class: "pk" }, "Send for review");
+  sub.onchange = () => newSub.style.display = sub.value == "__new" ? "" : "none";
+  btn.onclick = async () => {
+    const f = fi.files[0], title = tt.value.trim(), subject = sub.value == "__new" ? newSub.value.trim() : sub.value;
+    if (!sb) return msg.textContent = "Sharing needs the database connected (see setup).";
+    const ext = f ? (f.name.split(".").pop() || "").toLowerCase() : "";
+    const isPdf = !!f && (f.type == "application/pdf" || ext == "pdf"), isVid = !!f && !isPdf && (!!VT[ext] || /^video\//.test(f.type));
+    if (!isPdf && !isVid) return msg.textContent = "Choose a PDF or a video (MP4 works best).";
+    if (isPdf && f.size > 15 * 1048576) return msg.textContent = "PDF: max 15 MB.";
+    if (!title || !subject) return msg.textContent = "Add a subject and a title.";
+    btn.disabled = true; msg.textContent = "Uploading…";
+    const id = crypto.randomUUID();
+    let path;
+    if (isVid) {
+      try { path = "pending/" + await cloudUpload(f, p => msg.textContent = "Uploading video " + p + "%… keep this page open."); }
+      catch (e) { btn.disabled = false; return msg.textContent = "Video upload failed: " + e.message; }
+    } else {
+      path = `pending/${id}.pdf`;
+      const u = await sb.storage.from("submissions").upload(path, f, { contentType: "application/pdf" });
+      if (u.error) { btn.disabled = false; return msg.textContent = "Upload failed: " + u.error.message; }
+    }
+    const r = await sb.from("submissions").insert({ id, subject, title, description: ds.value.trim(), contributor: nm.value.trim() || "anonymous", path, size: f.size, status: "pending" });
+    btn.disabled = false;
+    if (r.error) { if (isPdf) await sb.storage.from("submissions").remove([path]); return msg.textContent = "Could not save: " + r.error.message; }
+    msg.textContent = "Thank you! It will appear here after review."; tt.value = ""; ds.value = ""; fi.value = "";
+  };
+  return h("section", { class: "card wide" }, h("h2", {}, "Share a summary"), h("small", { class: "mu" }, "Upload a PDF or a video summary. It appears on the site once it is reviewed."),
+    h("div", { class: "stack" }, sub, newSub, nm, tt, ds, fi, btn), msg);
+};
 function play(url, uploaded) {
   const media = uploaded
     ? h("video", { src: url, controls: "", playsinline: "", preload: "metadata" })
