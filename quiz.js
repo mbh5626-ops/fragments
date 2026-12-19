@@ -28,7 +28,6 @@ css.textContent = `
 .sm-banner{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .sm-banner .sm-ic{width:48px;height:48px;border-radius:16px;display:grid;place-items:center;font-size:22px;color:#fff;background:linear-gradient(135deg,#9d7cf4,#f06e9c)}
 .sm-banner div.sm-tx{flex:1;min-width:180px}
-#top .pl.sm-pill{background:var(--pl);color:var(--pk)}
 @media(max-width:480px){#top .pl{padding:8px 10px}}
 `;
 document.head.append(css);
