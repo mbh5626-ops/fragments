@@ -30,6 +30,7 @@ if ("serviceWorker" in navigator) {
     // make sure everything this page already loaded is saved for offline use
     const urls = performance.getEntriesByType("resource").map(r => r.name).filter(u => u.startsWith(BASE) || /cdn\.jsdelivr\.net/.test(u));
     urls.forEach(u => fetch(u).catch(() => {}));
+    ["pdf.min.js", "pdf.worker.min.js"].forEach(f => fetch("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/" + f).catch(() => {}));
   }).catch(() => {});
 }
 
@@ -70,8 +71,11 @@ const synth = (bucket, path) => BASE + "__fr/" + bucket + "/" + path.split("/").
 const origStorage = sb.storage.from.bind(sb.storage);
 sb.storage.from = bucket => new Proxy(origStorage(bucket), { get(t, k) {
   if (k === "createSignedUrl") return async (path, secs) => {
-    if (!online() && await caches.match(synth(bucket, path))) return { data: { signedUrl: synth(bucket, path) }, error: null };
-    return t.createSignedUrl(path, secs);
+    const key = synth(bucket, path), pdf = /\.pdf$/i.test(path);
+    if ((pdf || !online()) && await caches.match(key)) return { data: { signedUrl: key }, error: null };
+    const r = await t.createSignedUrl(path, secs);
+    if (pdf && r.data && online()) autoPdf(key, r.data.signedUrl);
+    return r;
   };
   const v = t[k]; return typeof v === "function" ? v.bind(t) : v;
 } });
@@ -81,6 +85,87 @@ sb.storage.from = bucket => new Proxy(origStorage(bucket), { get(t, k) {
   const r = await sb.from("community_maps").select("*").eq("status", "approved").order("created_at");
   if (!DATA.some(d => d.key) && r.data && r.data.length) { try { await loadMaps(); } catch (e) {} }
 })();
+
+
+// ---------- automatic saving while you study ----------
+const AUTO = "fr-auto";
+const CLOUD_VIDEO = /^https:\/\/res\.cloudinary\.com\/rpcynvph\/video\/upload\/[\w\-./%~+@:,]+$/;
+const savedVideos = new Set(), pdfBusy = new Set(), running = new Map();
+idb.keys().then(ks => ks.forEach(k => { if (String(k).startsWith("vid:")) savedVideos.add(String(k).slice(4)); }));
+const signedIn = async () => { try { return !!(await sb.auth.getSession()).data.session; } catch (e) { return false; } };
+const persist = () => navigator.storage && navigator.storage.persist && navigator.storage.persist().catch(() => {});
+
+function autoPdf(key, src) {
+  if (pdfBusy.has(key)) return;
+  pdfBusy.add(key);
+  fetch(src, { mode: "cors" }).then(async r => { if (r.ok && r.status === 200) { await (await caches.open(AUTO)).put(key, r); persist(); } }).catch(() => {}).finally(() => pdfBusy.delete(key));
+}
+async function saveVideo(url, label, onProgress) {
+  const ctrl = new AbortController(); running.set(url, ctrl);
+  const cache = await caches.open(AUTO);
+  try {
+    const res = await fetch(url, { mode: "cors", signal: ctrl.signal });
+    if (!res.ok || res.status !== 200) throw new Error("HTTP " + res.status);
+    const total = Number(res.headers.get("content-length")) || 0;
+    const probe = res.clone(), reader = probe.body.getReader();
+    const putting = cache.put(url, res); putting.catch(() => {});
+    let got = 0;
+    for (;;) { const { done, value } = await reader.read(); if (done) break; got += value.length; onProgress(total ? got / total : 0, got, !!total); }
+    await putting;
+    await idb.set("vid:" + url, { url, label, bytes: got, savedAt: Date.now() });
+    await idb.del("skip:" + url);
+    savedVideos.add(url); persist(); markSaved();
+    return got;
+  } catch (e) { await cache.delete(url).catch(() => {}); throw e; }
+  finally { running.delete(url); }
+}
+async function removeVideo(url) {
+  const c = running.get(url); if (c) c.abort();
+  await (await caches.open(AUTO)).delete(url).catch(() => {});
+  await idb.del("vid:" + url); await idb.set("skip:" + url, 1);
+  savedVideos.delete(url); markSaved();
+}
+async function armVideo(box) {
+  const vid = box.querySelector("video"), header = box.querySelector("header");
+  if (!vid || !header || box.dataset.av) return;
+  const url = vid.getAttribute("src") || "";
+  if (!CLOUD_VIDEO.test(url)) return;
+  box.dataset.av = "1";
+  const d = DATA[Number((location.hash.match(/^#\/s\/(\d+)/) || [])[1])];
+  const label = ((d && d.subject) || "Video") + " · video";
+  const btn = h("button", { class: "avb", "aria-live": "polite" });
+  header.insertBefore(btn, header.children[1] || null);
+  const paint = (state, pct, got) => {
+    btn.className = "avb " + state; btn.style.setProperty("--p", (pct || 0) + "%");
+    btn.textContent = state === "ok" ? "✓ Saved · Delete" : state === "run" ? "⬇ " + (got != null ? mb(got) : (pct || 0) + "%") + " · Stop" : state === "err" ? "Failed · Retry" : "⬇ Save to phone";
+  };
+  const begin = async () => {
+    paint("run", 0);
+    try { await saveVideo(url, label, (p, n, known) => paint("run", Math.round(p * 100), known ? null : n)); paint("ok"); }
+    catch (e) { box.isConnected && paint(e && e.name === "AbortError" ? "off" : "err"); }
+  };
+  btn.onclick = async () => {
+    if (btn.classList.contains("ok")) { if (confirm("Delete this saved video from your phone?")) { await removeVideo(url); paint("off"); refreshCard(); } }
+    else if (btn.classList.contains("run")) { await removeVideo(url); paint("off"); }
+    else { await idb.del("skip:" + url); begin(); }
+  };
+  if (savedVideos.has(url)) return paint("ok");
+  if (await idb.get("skip:" + url)) return paint("off");
+  const saveData = navigator.connection && navigator.connection.saveData;
+  if (!online() || !(await signedIn())) return btn.remove();
+  saveData ? paint("off") : begin();
+}
+new MutationObserver(() => { const box = document.getElementById("pdf"); if (box) armVideo(box); }).observe(document.body, { childList: true });
+
+// mark videos that are already on this phone
+const SAVED_TXT = "Saved on this phone · plays without internet";
+const markSaved = () => document.querySelectorAll("#panel a.fx.k-video").forEach(a => {
+  const sm = a.querySelector(".fb small");
+  if (!sm) return;
+  if (savedVideos.has(a.getAttribute("href"))) { if (sm.textContent !== SAVED_TXT) sm.textContent = SAVED_TXT; }
+  else if (sm.textContent === SAVED_TXT) sm.textContent = "Watch it here on screen";
+});
+new MutationObserver(markSaved).observe($("#app"), { childList: true, subtree: true });
 
 // ---------- offline notice ----------
 const bar = h("div", { class: "offb", role: "status" }, "You're offline. Saved maps still work.");
@@ -153,6 +238,9 @@ css.textContent = `
 #ofl header{display:flex;align-items:center;gap:8px;margin-bottom:10px}#ofl header b{flex:1;font-size:18px}
 #ofl .bar{height:12px;border-radius:99px;background:var(--pl);overflow:hidden;margin:12px 0 6px}#ofl .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--pk2),var(--pk));transition:width .2s}
 #ofl .qr{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+#pdf .avb{border:0;border-radius:999px;padding:9px 14px;font:inherit;font-weight:700;font-size:13px;cursor:pointer;color:var(--pk);background:linear-gradient(90deg,rgba(240,110,156,.38) var(--p,0%),var(--pl) var(--p,0%));white-space:nowrap}
+#pdf .avb.ok{background:var(--pl)}
+#pdf .avb.err{color:#c0392b}
 .offb{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));left:50%;transform:translate(-50%,-160%);z-index:80;padding:8px 16px;border-radius:999px;background:#3a2530;color:#fff;font-size:13px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.25);transition:transform .25s;pointer-events:none;white-space:nowrap}
 .offb.on{transform:translate(-50%,0)}
 .ofc .pack{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--pl)}
@@ -223,6 +311,9 @@ async function refreshCard() {
   if (!cardEl || !cardEl.isConnected) return;
   const packs = await listPacks();
   const est = navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate().catch(() => null) : null;
+  const vids = []; for (const k of await idb.keys()) if (String(k).startsWith("vid:")) { const v = await idb.get(k); if (v) vids.push(v); }
+  vids.sort((a, b) => b.savedAt - a.savedAt);
+  const pdfs = await caches.open(AUTO).then(async c => (await c.keys()).filter(r => /\.pdf($|\?)/i.test(r.url)).length).catch(() => 0);
   const install = standalone() ? null
     : deferred ? h("button", { class: "pk", onclick: async () => { deferred.prompt(); await deferred.userChoice.catch(() => {}); deferred = null; refreshCard(); } }, "Install the app")
     : isIOS() ? h("p", { class: "mu" }, "To install on iPhone: tap Share, then Add to Home Screen.") : null;
@@ -233,6 +324,10 @@ async function refreshCard() {
     ...packs.map(p => h("div", { class: "pack" }, h("b", {}, p.title), h("small", {}, p.files + " files · " + mb(p.bytes)),
       h("button", { class: "pk", onclick: () => { const i = DATA.findIndex(x => mapId(x) === p.id); i < 0 ? alert("Open the site once with internet to load this map.") : location.hash = "#/s/" + i; } }, "Open"),
       h("button", { class: "ghost", onclick: async () => { if (confirm("Remove “" + p.title + "” from this device?")) { await removePack(p.id); refreshCard(); } } }, "Remove"))),
+    vids.length ? h("h3", { style: "margin:14px 0 0" }, "Saved videos") : null,
+    ...vids.map(v => h("div", { class: "pack" }, h("b", {}, v.label), h("small", {}, mb(v.bytes)),
+      h("button", { class: "ghost", onclick: async () => { if (confirm("Delete this saved video?")) { await removeVideo(v.url); refreshCard(); } } }, "Delete"))),
+    pdfs ? h("small", { class: "mu", style: "display:block;margin-top:8px" }, pdfs + " PDF" + (pdfs == 1 ? "" : "s") + " saved on this phone automatically") : null,
     est && est.usage ? h("small", { class: "mu", style: "display:block;margin-top:8px" }, "Using " + mb(est.usage) + (est.quota ? " of " + mb(est.quota) : "") + " on this device") : null].filter(Boolean));
 }
 const prevHome = home;

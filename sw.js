@@ -1,6 +1,6 @@
 // Fragments service worker: opens the site without internet and plays saved map packs.
 // Bump VER only if you change this file's caching rules.
-const VER = "v1";
+const VER = "v2";
 const SHELL = "fr-shell-" + VER;
 const BASE = self.registration.scope;
 const PRECACHE = ["./", "index.html", "config.js", "data.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
@@ -60,7 +60,10 @@ async function swr(req) {
 async function packFirst(req) {
   const hit = await stored(req.url);
   if (hit) return ranged(req, hit);
-  return fetch(req);
+  const res = await fetch(req);
+  // PDFs are kept automatically the first time they are opened (until the user clears the app's storage)
+  if (res && res.status === 200 && /\.pdf($|\?)/i.test(req.url)) { const copy = res.clone(); caches.open("fr-auto").then(c => c.put(req.url, copy)).catch(() => {}); }
+  return res;
 }
 
 self.addEventListener("fetch", e => {
@@ -73,5 +76,5 @@ self.addEventListener("fetch", e => {
   }
   if (url.origin === location.origin) return e.respondWith(netFirst(req));
   if (url.hostname === "res.cloudinary.com") return e.respondWith(packFirst(req));
-  if (["cdn.jsdelivr.net", "fonts.googleapis.com", "fonts.gstatic.com"].includes(url.hostname)) return e.respondWith(swr(req));
+  if (["cdn.jsdelivr.net", "cdnjs.cloudflare.com", "fonts.googleapis.com", "fonts.gstatic.com"].includes(url.hostname)) return e.respondWith(swr(req));
 });
