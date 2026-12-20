@@ -139,7 +139,7 @@ community = el => {
       SUBVID(x.path)
         ? h("button", { class: "ch sp2", onclick: () => { const u = x.path.slice(8); isCloud(u) ? play(u, true) : alert("This video link is not valid."); } }, "▶ Watch video")
         : h("button", { class: "ch sp2", onclick: async () => { const u = await signed("submissions", x.path); if (u) showPdf(u, x.title + ".pdf"); } }, "View PDF")))
-      : h("small", {}, "No community summaries yet. Be the first to share one.")));
+      : [h("small", {}, "No community summaries yet. Be the first to share one.")]));
 };
 
 // ---- uploaded videos ----
