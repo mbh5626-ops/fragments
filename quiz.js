@@ -75,13 +75,16 @@ async function listView(type, id, label) {
   const r = await sb.from("quizzes").select("id,title,contributor,questions").eq("target_type", type).eq("target_id", String(id)).eq("status", "approved").order("created_at");
   const list = r.error ? [] : r.data || [];
   const u = await getUser();
+  const adm = u ? await isAdmin(u) : false;
   const dr = u ? await sb.from("quizzes").select("id,title,questions").eq("owner_id", u.id).eq("status", "draft").eq("target_type", type).eq("target_id", String(id)).order("created_at") : null;
   const drafts = dr && !dr.error ? dr.data || [] : [];
   show("Quizzes · " + clip(label, 40),
     r.error ? h("p", { class: "mu" }, "Could not load quizzes: " + r.error.message) : null,
     list.length ? list.map(q => h("div", { class: "qc" }, h("b", {}, q.title),
       h("div", {}, h("small", {}, "by " + q.contributor + " · " + q.questions.length + " question" + (q.questions.length == 1 ? "" : "s"))),
-      h("button", { class: "pk", style: "margin-top:8px", onclick: () => takeView(q, () => listView(type, id, label)) }, "Start")))
+      h("div", { class: "qr" }, h("button", { class: "pk", onclick: () => takeView(q, () => listView(type, id, label)) }, "Start"),
+        adm ? h("button", { class: "ghost", onclick: () => makeView(type, id, label, { ...q, status: "approved" }) }, "✎ Edit") : null,
+        adm ? h("button", { class: "ghost", onclick: async () => { if (!confirm("Delete the quiz “" + q.title + "”? Students will lose it.")) return; const d = await sb.from("quizzes").delete().eq("id", q.id); d.error ? alert(d.error.message) : listView(type, id, label); } }, "Delete") : null)))
       : h("p", { class: "mu" }, "No quizzes yet. Be the first to make one!"),
     h("button", { class: "ghost", onclick: () => makeView(type, id, label) }, "➕ Make a quiz"),
     drafts.length ? h("h3", { style: "margin:16px 0 0" }, "Your drafts") : null,
@@ -133,12 +136,19 @@ function takeView(q, back) {
 }
 
 // ---- making a quiz ----
+const toState = x => {
+  const exp = x.exp || "";
+  if (x.type === "open") return { type: "open", q: x.q || "", model: x.model || "", exp };
+  if (x.type === "tf" || (x.options && x.options.length === 2 && x.options[0] === "True" && x.options[1] === "False")) return { type: "tf", q: x.q || "", answer: x.answer === 1 ? 1 : 0, exp };
+  return { type: "mc", q: x.q || "", options: [...(x.options || ["", "", "", ""])], answer: x.answer | 0, exp };
+};
 const newQ = t => t === "mc" ? { type: "mc", q: "", options: ["", "", "", ""], answer: 0 } : t === "tf" ? { type: "tf", q: "", answer: 0 } : { type: "open", q: "", model: "" };
 async function makeView(type, id, label, draft) {
   const u = await getUser();
   if (!u) return loginView(() => makeView(type, id, label));
   const name = clip((u.user_metadata && u.user_metadata.username) || "admin", 40);
-  const state = draft ? { id: draft.id, title: draft.title === "Untitled draft" ? "" : draft.title, qs: (draft.questions.length ? draft.questions : [newQ("mc")]).map(x => ({ ...newQ(x.type), ...x })) } : { title: "", qs: [newQ("mc")] };
+  const editing = !!draft && (draft.status === "approved" || draft.status === "pending");
+  const state = draft ? { id: draft.id, title: draft.title === "Untitled draft" ? "" : draft.title, qs: (draft.questions.length ? draft.questions : [newQ("mc")]).map(toState) } : { title: "", qs: [newQ("mc")] };
   const msg = h("small", {});
   const draw = () => {
     const ti = h("input", { placeholder: "Quiz title, e.g. Chapter 2 check", maxlength: 120, oninput: e => state.title = e.target.value });
@@ -167,13 +177,16 @@ async function makeView(type, id, label, draft) {
         m.value = x.model;
         parts.push(m);
       }
+      const ex = h("textarea", { rows: 2, maxlength: 400, placeholder: "Explanation shown after answering (optional)", oninput: e => x.exp = e.target.value, style: "margin-top:8px" });
+      ex.value = x.exp || "";
+      parts.push(ex);
       return h("div", { class: "qc" }, ...parts);
     });
-    const btn = h("button", { class: "pk" }, "Send for review");
+    const btn = h("button", { class: "pk" }, editing ? "Save changes" : "Send for review");
     const dbtn = h("button", { class: "ghost" }, "💾 Save draft");
     dbtn.onclick = async () => {
       if (!state.qs.length) state.qs.push(newQ("mc"));
-      const row = { title: clip(state.title, 120) || "Untitled draft", status: "draft", questions: state.qs.map(x => x.type === "open" ? { type: "open", q: clip(x.q, 300), model: clip(x.model, 600) } : x.type === "tf" ? { type: "tf", q: clip(x.q, 300), answer: x.answer === 1 ? 1 : 0 } : { type: "mc", q: clip(x.q, 300), options: x.options.slice(0, 6).map(o => clip(o, 150)), answer: x.answer | 0 }) };
+      const row = { title: clip(state.title, 120) || "Untitled draft", status: "draft", questions: state.qs.map(x => ({ ...(x.type === "open" ? { type: "open", q: clip(x.q, 300), model: clip(x.model, 600) } : x.type === "tf" ? { type: "tf", q: clip(x.q, 300), answer: x.answer === 1 ? 1 : 0 } : { type: "mc", q: clip(x.q, 300), options: x.options.slice(0, 6).map(o => clip(o, 150)), answer: x.answer | 0 }), ...(clip(x.exp, 400) ? { exp: clip(x.exp, 400) } : {}) })) };
       dbtn.disabled = true; msg.textContent = "Saving draft…";
       const r = state.id ? await sb.from("quizzes").update(row).eq("id", state.id).select("id")
         : await sb.from("quizzes").insert({ owner_id: u.id, target_type: type, target_id: String(id), contributor: name, ...row }).select("id");
@@ -189,15 +202,23 @@ async function makeView(type, id, label, draft) {
       for (const [i, x] of state.qs.entries()) {
         const q = clip(x.q, 300);
         if (!q) return msg.textContent = "Question " + (i + 1) + " is empty.";
-        if (x.type === "open") out.push({ type: "open", q, model: clip(x.model, 600) });
-        else if (x.type === "tf") out.push({ type: "mc", q, options: ["True", "False"], answer: x.answer === 1 ? 1 : 0 });
+        const ex = clip(x.exp, 400) ? { exp: clip(x.exp, 400) } : {};
+        if (x.type === "open") out.push({ type: "open", q, model: clip(x.model, 600), ...ex });
+        else if (x.type === "tf") out.push({ type: "mc", q, options: ["True", "False"], answer: x.answer === 1 ? 1 : 0, ...ex });
         else {
           const keep = x.options.map((o, j) => [clip(o, 150), j]).filter(p => p[0]);
           if (keep.length < 2) return msg.textContent = "Question " + (i + 1) + " needs at least 2 options.";
           const ai = keep.findIndex(p => p[1] === x.answer);
           if (ai < 0) return msg.textContent = "Question " + (i + 1) + ": mark the correct option.";
-          out.push({ type: "mc", q, options: keep.map(p => p[0]), answer: ai });
+          out.push({ type: "mc", q, options: keep.map(p => p[0]), answer: ai, ...ex });
         }
+      }
+      if (editing) {
+        btn.disabled = true; msg.textContent = "Saving…";
+        const e = await sb.from("quizzes").update({ title, questions: out }).eq("id", state.id).select("id");
+        btn.disabled = false;
+        if (e.error || !(e.data && e.data.length)) return msg.textContent = "Could not save: " + (e.error ? e.error.message : "you are not allowed to change this quiz.");
+        return show("Saved", h("p", {}, "Your changes are saved."), h("button", { class: "pk", onclick: () => listView(type, id, label) }, "Back to quizzes"));
       }
       btn.disabled = true; msg.textContent = "Sending…";
       const r = state.id
@@ -210,11 +231,11 @@ async function makeView(type, id, label, draft) {
       show("Thank you!", h("p", {}, live ? "Your quiz is live." : "Your quiz was sent. It will appear after the site owner approves it."),
         h("button", { class: "pk", onclick: () => listView(type, id, label) }, "Back to quizzes"));
     };
-    show("Make a quiz · " + clip(label, 30), h("div", { class: "stack" }, ti), ...cards,
+    show((editing ? "Edit quiz · " : "Make a quiz · ") + clip(label, 30), h("div", { class: "stack" }, ti), ...cards,
       h("div", { class: "qr" }, h("button", { class: "ghost", onclick: () => { state.qs.push(newQ("mc")); draw(); } }, "+ Multiple choice"),
         h("button", { class: "ghost", onclick: () => { state.qs.push(newQ("tf")); draw(); } }, "+ True/False"),
         h("button", { class: "ghost", onclick: () => { state.qs.push(newQ("open")); draw(); } }, "+ Written question")),
-      h("div", { class: "qr" }, btn, dbtn, h("button", { class: "ghost", onclick: () => listView(type, id, label) }, "Close")), msg);
+      h("div", { class: "qr" }, btn, editing ? null : dbtn, h("button", { class: "ghost", onclick: () => listView(type, id, label) }, "Close")), msg);
   };
   draw();
 }
@@ -323,6 +344,7 @@ admin = async () => {
         h("small", {}, x.contributor + " · " + x.questions.length + " questions · for: " + (names[x.target_id] || x.target_id)), detail,
         h("div", { class: "row", style: "margin-top:10px;gap:8px;flex-wrap:wrap" },
           h("button", { class: "ghost", onclick: () => detail.style.display = detail.style.display ? "" : "none" }, "Preview"),
+          h("button", { class: "ghost", onclick: () => makeView(x.target_type, x.target_id, names[x.target_id] || x.title, { ...x, status: "pending" }) }, "✎ Edit"),
           h("button", { class: "pk", onclick: async () => { const u = await sb.from("quizzes").update({ status: "approved" }).eq("id", x.id); u.error ? alert(u.error.message) : load(); } }, "Approve"),
           h("button", { class: "ghost", onclick: async () => { if (!confirm("Reject and delete this quiz?")) return; const d = await sb.from("quizzes").delete().eq("id", x.id); d.error ? alert(d.error.message) : load(); } }, "Reject")));
     }), L.length ? null : h("p", { class: "mu" }, "No quizzes waiting. ✦"));

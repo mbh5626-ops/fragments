@@ -8,6 +8,7 @@ if (typeof sb === "undefined" || !sb) return;
 const BASE = new URL("./", document.baseURI).href;
 const PACK = "fr-pack-";
 const online = () => navigator.onLine !== false;
+const CACHES = typeof caches !== "undefined"; // saved files need a secure (https) page
 const mb = n => n >= 1048576 ? (n / 1048576).toFixed(n >= 1.05e7 ? 0 : 1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
 
 // ---------- install as an app ----------
@@ -72,7 +73,7 @@ const origStorage = sb.storage.from.bind(sb.storage);
 sb.storage.from = bucket => new Proxy(origStorage(bucket), { get(t, k) {
   if (k === "createSignedUrl") return async (path, secs) => {
     const key = synth(bucket, path), pdf = /\.pdf$/i.test(path);
-    if ((pdf || !online()) && await caches.match(key)) return { data: { signedUrl: key }, error: null };
+    if (CACHES && (pdf || !online()) && await caches.match(key)) return { data: { signedUrl: key }, error: null };
     const r = await t.createSignedUrl(path, secs);
     if (pdf && r.data && online()) autoPdf(key, r.data.signedUrl);
     return r;
@@ -96,7 +97,7 @@ const signedIn = async () => { try { return !!(await sb.auth.getSession()).data.
 const persist = () => navigator.storage && navigator.storage.persist && navigator.storage.persist().catch(() => {});
 
 function autoPdf(key, src) {
-  if (pdfBusy.has(key)) return;
+  if (!CACHES || pdfBusy.has(key)) return;
   pdfBusy.add(key);
   fetch(src, { mode: "cors" }).then(async r => { if (r.ok && r.status === 200) { await (await caches.open(AUTO)).put(key, r); persist(); } }).catch(() => {}).finally(() => pdfBusy.delete(key));
 }
@@ -127,7 +128,7 @@ async function removeVideo(url) {
 }
 async function armVideo(box) {
   const vid = box.querySelector("video"), header = box.querySelector("header");
-  if (!vid || !header || box.dataset.av) return;
+  if (!CACHES || !vid || !header || box.dataset.av) return;
   const url = vid.getAttribute("src") || "";
   if (!CLOUD_VIDEO.test(url)) return;
   box.dataset.av = "1";
@@ -297,7 +298,7 @@ const prevView = view;
 view = d => {
   prevView(d);
   const tool = $(".tool");
-  if (!tool || location.hash === "#/preview") return;
+  if (!CACHES || !tool || location.hash === "#/preview") return;
   const btn = h("button", { class: "ofb" }, "⬇ Save offline");
   btn.refresh = async () => { const p = await idb.get("pack:" + mapId(d)); btn.textContent = p ? "✓ Saved offline" : "⬇ Save offline"; };
   btn.onclick = () => packDialog(d, btn);
@@ -313,7 +314,7 @@ async function refreshCard() {
   const est = navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate().catch(() => null) : null;
   const vids = []; for (const k of await idb.keys()) if (String(k).startsWith("vid:")) { const v = await idb.get(k); if (v) vids.push(v); }
   vids.sort((a, b) => b.savedAt - a.savedAt);
-  const pdfs = await caches.open(AUTO).then(async c => (await c.keys()).filter(r => /\.pdf($|\?)/i.test(r.url)).length).catch(() => 0);
+  const pdfs = !CACHES ? 0 : await caches.open(AUTO).then(async c => (await c.keys()).filter(r => /\.pdf($|\?)/i.test(r.url)).length).catch(() => 0);
   const install = standalone() ? null
     : deferred ? h("button", { class: "pk", onclick: async () => { deferred.prompt(); await deferred.userChoice.catch(() => {}); deferred = null; refreshCard(); } }, "Install the app")
     : isIOS() ? h("p", { class: "mu" }, "To install on iPhone: tap Share, then Add to Home Screen.") : null;
