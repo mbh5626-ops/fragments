@@ -250,7 +250,7 @@ async function store(D, status, msg) {
     if (r.error) return msg.textContent = "Upload failed: " + r.error.message;
     n[key] = { name: x.name, size: x.size, path };
   }
-  const body = { title, subject: D.subject.trim() || "Community", contributor: D.who.trim() || u.name, tree: { t: title, c } };
+  const body = { title, subject: D.subject.trim() || "Community", contributor: D.who.trim() || u.name, tree: { t: title, c, img: D.img || undefined } };
   const T = sb.from("community_maps"), E = D.edit;
   let r;
   if (!E) r = await T.insert({ ...body, file_paths: paths, owner_id: u.id, status }).select("id,status");
@@ -286,7 +286,7 @@ const toDraft = n => {
 };
 function edit(x) {
   const s = x.pending_revision || x;
-  DRAFT = { title: s.title, subject: s.subject, who: s.contributor, root: (s.tree.c || []).map(toDraft), edit: { id: x.id, status: x.status } };
+  DRAFT = { img: s.tree.img, title: s.title, subject: s.subject, who: s.contributor, root: (s.tree.c || []).map(toDraft), edit: { id: x.id, status: x.status } };
   location.hash === "#/create" ? create() : location.hash = "#/create";
 }
 
@@ -584,6 +584,7 @@ cleanNode = (n, dp, cnt) => {
   const u = ((n && n.f) || []).filter(x => x && typeof x.url === "string" && x.url.startsWith(TRUST) && !x.url.includes('"'))
     .slice(0, 12).map(x => ({ name: String(x.name || "file").slice(0, 80), url: x.url }));
   if (u.length) o.f = [...(o.f || []), ...u];
+  if (typeof n?.img === "string" && n.img.startsWith(TRUST) && !n.img.includes('"')) o.img = n.img;
   if (typeof n?.a === "string" && n.a.startsWith(TRUST) && !n.a.includes('"')) o.a = n.a;
   return o;
 };
