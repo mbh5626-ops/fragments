@@ -208,6 +208,11 @@ async function store(D, status, msg) {
       } catch (e) { return msg.textContent = "Video upload failed: " + e.message; }
     }
   }
+  for (const n of flat(D.root)) {
+    if (!n.au || typeof n.au === "string") continue;
+    try { n.au = await cloudUpload(n.au, p => msg.textContent = "Uploading voice " + p + "%… keep this page open."); }
+    catch (e) { return msg.textContent = "Voice upload failed: " + e.message; }
+  }
   const conv = n => {
     const o = { t: n.t.trim() || "Untitled" };
     if (n.n.trim()) o.n = n.n.trim();
@@ -228,12 +233,13 @@ async function store(D, status, msg) {
     f.push(...(n.extra || []));
     const vl = (n.vs || []).filter(x => typeof x === "string" && embed(x));
     if (vl.length) { o.v = vl[0]; if (vl.length > 1) o.vs = vl.slice(1); }
+    if (n.au) o.a = n.au;
     if (f.length) { o.f = f; paths.push(...f.map(x => x.path).filter(Boolean)); }
-    const c = n.c.filter(x => x.t.trim() || x.c.length || x.file || x.video || (x.vs && x.vs.length)).map(conv);
+    const c = n.c.filter(x => x.t.trim() || x.c.length || x.file || x.video || x.au || (x.vs && x.vs.length)).map(conv);
     if (c.length) o.c = c;
     return o;
   };
-  const c = D.root.filter(x => x.t.trim() || x.c.length || x.file || x.video || (x.vs && x.vs.length)).map(conv);
+  const c = D.root.filter(x => x.t.trim() || x.c.length || x.file || x.video || x.au || (x.vs && x.vs.length)).map(conv);
   if (status === "pending" && !c.length) return msg.textContent = "Add at least one fragment with a title.";
   if (paths.length > 30) return msg.textContent = "Max 30 files per map.";
   msg.textContent = "Saving…";
@@ -274,7 +280,7 @@ create = async () => {
 
 const toDraft = n => {
   const all = n.f || [], doc = all.find(f => !isVideo(f.path)), vid = all.find(f => isVideo(f.path));
-  return { vs: [n.v, ...(n.vs || [])].filter(Boolean), t: n.t || "", n: n.n || "", m: n.m || "", d: n.d || "", open: false,
+  return { au: n.a || null, vs: [n.v, ...(n.vs || [])].filter(Boolean), t: n.t || "", n: n.n || "", m: n.m || "", d: n.d || "", open: false,
     file: doc ? { ...doc, size: 0 } : null, video: vid ? { ...vid, size: 0 } : null,
     extra: all.filter(f => f !== doc && f !== vid), c: (n.c || []).map(toDraft) };
 };
@@ -431,6 +437,33 @@ document.addEventListener("click", e => {
   const a = e.target.closest("#panel a[download^='Video explainer']");
   if (a && embed(a.getAttribute("href"))) { e.preventDefault(); play(a.getAttribute("href"), isCloud(a.getAttribute("href"))); }
 });
+// flip card: the "add" tools stay hidden until the title is flipped
+function flipRow(acts, n, video, link) {
+  const find = t => [...acts.children].find(b => b.textContent.includes(t));
+  const file = find("📎 file"), more = find("details") || find("less");
+  const voice = h("button", { class: "sm" }), pick = h("input", { type: "file", accept: "audio/*", style: "display:none" });
+  const label = () => voice.textContent = n.au ? "🎙 voice added ✕" : "🎙 voice explainer";
+  voice.onclick = () => {
+    if (!n.au) return pick.click();
+    if (confirm("Remove the voice explainer?")) { n.au = null; label(); }
+  };
+  pick.onchange = () => {
+    const f = pick.files[0]; pick.value = "";
+    if (!f) return;
+    if (f.size > 20 * 1048576) return alert("Voice files can be up to 20 MB.");
+    n.au = f; label();
+  };
+  label();
+  const front = h("button", { class: "sm flipbtn", type: "button" }), back = h("div", { class: "flipbox" }, file, video, link, voice, more, pick);
+  const show = () => {
+    back.hidden = !n.flip;
+    front.textContent = n.flip ? "↩ hide tools" : "⟳ add file, video, voice…";
+    front.setAttribute("aria-expanded", !!n.flip);
+  };
+  front.onclick = () => { n.flip = !n.flip; show(); };
+  show();
+  acts.append(front, back);
+}
 // add the video button to each row of the editor
 function decorate(els, list) {
   list.forEach((n, i) => {
@@ -468,6 +501,7 @@ function decorate(els, list) {
       } }, "🔗 add video link");
       draw();
       rw.querySelector(".acts").append(add, link, list, pick);
+      flipRow(rw.querySelector(".acts"), n, add, link);
     }
     if (n.c.length && w.children[1]) decorate(w.children[1].children, n.c);
   });
@@ -479,7 +513,11 @@ new MutationObserver(() => {
   $$("#panel a[download^='Video explainer']").forEach(a => { if (a.textContent[0] !== "▶") a.textContent = "▶ " + a.getAttribute("download"); });
 }).observe(app, { childList: true, subtree: true });
 const vcss = document.createElement("style");
-vcss.textContent = `#panel .pk.f{display:inline-block;margin:6px 6px 0 0}
+vcss.textContent = `.flipbtn{flex:1 0 100%}
+.flipbox{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:6px;padding:10px;border:2px dashed var(--pl);border-radius:18px;animation:flipIn .45s ease-out}
+.flipbox[hidden]{display:none}
+@keyframes flipIn{from{transform:perspective(600px) rotateX(-90deg);transform-origin:top;opacity:0}to{transform:none;transform-origin:top}}
+#panel .pk.f{display:inline-block;margin:6px 6px 0 0}
 #pdf video{width:calc(100% - 20px);max-width:900px;max-height:80%;margin:auto;background:#000}
 #pdf iframe[title$='x'],#pdf iframe[src*='officeapps']{flex:1;max-width:none;max-height:none;aspect-ratio:auto;width:100%}
 #pdf iframe{border:0;width:calc(100% - 20px);max-width:900px;aspect-ratio:16/9;max-height:80%;margin:auto}`;
@@ -546,6 +584,7 @@ cleanNode = (n, dp, cnt) => {
   const u = ((n && n.f) || []).filter(x => x && typeof x.url === "string" && x.url.startsWith(TRUST) && !x.url.includes('"'))
     .slice(0, 12).map(x => ({ name: String(x.name || "file").slice(0, 80), url: x.url }));
   if (u.length) o.f = [...(o.f || []), ...u];
+  if (typeof n?.a === "string" && n.a.startsWith(TRUST) && !n.a.includes('"')) o.a = n.a;
   return o;
 };
 // maps that loaded before this script did are rebuilt with their files
