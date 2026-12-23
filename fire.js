@@ -4,58 +4,51 @@ if (!sb) return;
 const css = document.createElement("style");
 css.textContent = `
 .tile.fire,.n.rt.fire{position:relative;overflow:visible;border:2px solid transparent;background:linear-gradient(var(--fbg),var(--fbg)) padding-box,linear-gradient(35deg,#ffd36b,#f06e9c 30%,#c9a8ff 65%,#f8c6da) border-box!important;animation:fireGlow 2.4s ease-in-out infinite alternate}
-.tile.fire{--fbg:#17061a;color:#fff}.tile.fire small{color:#f3c9dd}
+.tile.fire{--fbg:#fff}
+html.dark .tile.fire{--fbg:#36202c}
 .n.rt.fire{--fbg:var(--pk);padding-left:24px}
 .tile.fire small{padding-left:14px;display:block}
 @keyframes fireGlow{from{box-shadow:-3px 3px 10px rgba(240,110,156,.3)}to{box-shadow:-5px 5px 22px rgba(255,120,110,.55)}}
-.flm{position:absolute;left:-34px;bottom:-18px;width:100px;height:150px;pointer-events:none}
+.flm{position:absolute;left:-13px;bottom:-9px;width:36px;height:56px;pointer-events:none;filter:drop-shadow(0 0 5px rgba(255,90,140,.7))}
+.flm path{transform-box:fill-box;transform-origin:50% 100%;animation:flick 1.3s ease-in-out infinite alternate}
+.flm path:nth-child(2){animation-duration:.9s;animation-delay:-.4s}
+.flm path:nth-child(3){animation-duration:.7s;animation-delay:-.2s}
+@keyframes flick{from{transform:scale(1,.9) skewX(-3deg)}to{transform:scale(.93,1.07) skewX(4deg)}}
 .fem{display:inline-block;margin-right:4px}
-@media(prefers-reduced-motion:reduce){.tile.fire,.n.rt.fire{animation:none}}`;
+@media(prefers-reduced-motion:reduce){.tile.fire,.n.rt.fire,.flm path{animation:none}}`;
+css.textContent += `
+.fsn,.sem{display:none}
+html.mb .flm,html.mb .ffl{display:none}
+html.mb .sem{display:inline}
+html.mb .fsn{display:block;position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none}
+.fsn i{position:absolute;top:-14px;font-style:normal;line-height:1;color:#6f9bff;animation:frSnow linear infinite}
+html.dark.mb .fsn i,html.mb .n.rt .fsn i{color:#fff}
+@keyframes frSnow{from{top:-14px;transform:translateX(0) rotate(0)}to{top:100%;transform:translateX(14px) rotate(220deg)}}
+html.mb :is(.tile.fire,.n.rt.fire){background:linear-gradient(var(--fbg),var(--fbg)) padding-box,linear-gradient(35deg,#fff,#6f9bff 30%,#2454C7 65%,#c5d6ff) border-box!important;animation-name:iceGlow}
+html.mb .tile.fire{--fbg:var(--cd);color:var(--tx)}
+@keyframes iceGlow{from{box-shadow:0 0 8px rgba(111,155,255,.35)}to{box-shadow:0 0 22px rgba(111,155,255,.75)}}
+@media(prefers-reduced-motion:reduce){html.mb .fsn{display:none}}`;
 document.head.append(css);
 
 const on = new Set();
 const id = d => d.key || "local:" + d.subject;
-// particle flame: white-hot core, then gold, pink and violet, rising from the card's corner
-const flames = new Set(), still = matchMedia("(prefers-reduced-motion:reduce)").matches;
-const TONES = [[56, 100, 85], [42, 100, 62], [14, 100, 58], [338, 95, 55], [290, 70, 42]];
-const spawn = () => ({ x: 34 + Math.random() * 12, y: 128 + Math.random() * 6, age: 0, max: 18 + Math.random() * 30, sway: Math.random() * 6.3, w: 3 + Math.random() * 5, spark: Math.random() < .06 });
-function step(f) {
-  const g = f.g;
-  g.clearRect(0, 0, 100, 150);
-  g.globalCompositeOperation = "lighter";
-  for (let i = 0; i < f.p.length; i++) {
-    const q = f.p[i], t = ++q.age / q.max;
-    if (t >= 1) { f.p[i] = spawn(); f.p[i].age = 0; continue; }
-    const vx = Math.sin(q.age / 6 + q.sway) * 1.1 - .55 * (1 - t) + .5 * t, vy = -(1.2 + t * 2.4);
-    q.x += vx; q.y += vy;
-    const [hu, s, l] = TONES[Math.min(4, t * 5 | 0)];
-    g.fillStyle = `hsla(${hu},${s}%,${l}%,${q.spark ? 1 - t : .3 * (1 - t)})`;
-    g.beginPath();
-    g.ellipse(q.x, q.y, q.spark ? 1 : q.w * (1 - t * .7), q.spark ? 1 : q.w * 2.8 * (1 - t * .5), Math.atan2(vx, -vy), 0, 6.3);
-    g.fill();
-  }
-}
-let last = 0;
-function tick(now) {
-  if (now - last > 33) { last = now; flames.forEach(f => f.c.isConnected ? step(f) : flames.delete(f)); }
-  if (flames.size) requestAnimationFrame(tick);
-}
 const flame = () => {
-  const c = h("canvas", { class: "flm", width: 100, height: 150, "aria-hidden": "true" });
-  const f = { c, g: c.getContext("2d"), p: Array.from({ length: 80 }, spawn) };
-  for (let i = 0; i < 45; i++) step(f);
-  if (!still) { flames.add(f); if (flames.size === 1) requestAnimationFrame(tick); }
-  return c;
+  const s = document.createElement("span");
+  s.innerHTML = '<svg class="flm" viewBox="0 0 36 56" aria-hidden="true"><path fill="#b65cc4" opacity=".75" d="M20 55C5 55 0 43 4 32c2 5 4 6 6 6C6 24 14 14 12 2c11 9 10 18 14 25 2-2 3-5 3-8 8 14 8 36-9 36z"/><path fill="#ff5c8a" d="M20 54c-11 0-14-9-10-17 1 3 3 4 4 4-2-10 6-14 5-25 8 9 5 15 9 20 1-1 2-3 2-5 6 10 3 23-10 23z"/><path fill="#ffd873" d="M20 53c-7 0-9-7-5-12 1 2 2 2 3 2-1-6 3-9 3-14 3 7 8 12 7 17-1 4-4 7-8 7z"/></svg>';
+  return s.firstChild;
 };
+// falling snow, shown instead of the flame in the blue theme
+const snow = () => h("span", { class: "fsn", "aria-hidden": "true" }, Array.from({ length: 12 }, (_, i) =>
+  h("i", { style: `top:${Math.random() * 85}%;left:${i * 8 + Math.random() * 6}%;font-size:${7 + Math.random() * 7}px;animation-duration:${2.5 + Math.random() * 2.5}s;animation-delay:-${Math.random() * 5}s` }, "❄")));
 function mark(el, d, title) {
   if (!el || !d) return;
   const want = on.has(id(d));
   if (want === el.classList.contains("fire")) return;
   el.classList.toggle("fire", want);
   if (want) {
-    (title || el).prepend(h("span", { class: "fem", role: "img", "aria-label": "Highlighted", title: "Highlighted" }, "🔥"));
-    el.append(flame());
-  } else el.querySelectorAll(".fem,.flm").forEach(x => x.remove());
+    (title || el).prepend(h("span", { class: "fem", role: "img", "aria-label": "Highlighted", title: "Highlighted" }, h("span", { class: "ffl" }, "🔥"), h("span", { class: "sem" }, "❄️")));
+    el.append(flame(), snow());
+  } else el.querySelectorAll(".fem,.flm,.fsn").forEach(x => x.remove());
 }
 function paint() {
   $$("#app a.tile").forEach(a => {
