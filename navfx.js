@@ -47,8 +47,21 @@ function draw(x, lift = 0) {
 }
 const still = matchMedia("(prefers-reduced-motion:reduce)");
 let at = null, goal = null, frame = 0, seen = "";
+// Maps is a section of the homepage, so there the bubble follows what is on screen
+function spy() {
+  if (!$("#app .hero")) return;
+  const title = $$("#app h2").find(x => x.textContent.trim() === "Maps");
+  if (!title) return;
+  const box = (title.closest("section") || title).getBoundingClientRect();
+  const want = box.top < innerHeight * .5 && box.bottom > innerHeight * .35 ? "Maps" : "Home";
+  nav.querySelectorAll("a.pl").forEach(a => {
+    const on = a.textContent.trim() === want;
+    if (a.classList.contains("on") !== on) a.classList.toggle("on", on);
+  });
+}
 function update() {
   if (innerWidth > 820) return;
+  spy();
   const a = nav.querySelector("a.pl.on");
   const box = a && a.getBoundingClientRect();
   const x = box ? Math.round(box.left + box.width / 2 - top.getBoundingClientRect().left) : null;
@@ -76,6 +89,7 @@ function update() {
 }
 new MutationObserver(update).observe(nav, { attributes: true, attributeFilter: ["class"], subtree: true, childList: true });
 addEventListener("resize", update);
+addEventListener("scroll", update, { capture: true, passive: true });
 setInterval(update, 250);
 update();
 })();
