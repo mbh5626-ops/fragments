@@ -52,4 +52,7 @@ const bar = () => {
 };
 new MutationObserver(bar).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
 setTimeout(bar, 1500);
+// for a moment before the maps arrive there are none: keep the voice player from starting then
+const baseHome = home;
+home = () => { baseHome(); if (!DATA.length) $("#app .bento .cover")?.classList.remove("cover"); };
 })();
