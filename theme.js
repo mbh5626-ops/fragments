@@ -5,16 +5,17 @@ const svg = (vb, b, fit = "xMidYMax slice") => uri(`<svg xmlns="http://www.w3.or
 const peak = (x, y, w, c) => { const k = (200 - y) / w, a = w * .3, b = y + a * k;
   return `<path fill="${c}" d="M${x - w} 200L${x} ${y}L${x + w} 200Z"/><path fill="#fff" d="M${x} ${y}L${x + a} ${b}l${-a * .35} -5-${a * .3} 9-${a * .4} -8-${a * .35} 7-${a * .25} -6-${a * .35} 3Z"/>`; };
 const pine = (x, y, s) => `<path fill="#0b1668" d="M${x} ${y - 3 * s}l${s} ${1.4 * s}h-${s * .5}l${s * .9} ${1.4 * s}h-${2.8 * s}l${s * .9}-${1.4 * s}h-${s * .5}Z"/>`;
-const scene = svg("0 0 400 200", peak(70, 62, 110, "#7f9df0") + peak(330, 48, 130, "#6c8be6") + peak(200, 92, 120, "#2454C7") + peak(30, 120, 100, "#142FA8") + peak(385, 118, 100, "#142FA8") +
-  '<path fill="#dfe8ff" d="M0 176Q60 158 130 172T270 168T400 164V200H0Z"/>' + [18, 36, 52, 318, 344, 366, 384].map((x, i) => pine(x, 176 + i % 3 * 3, 7 + i % 2 * 3)).join("") +
-  '<path fill="#fff" d="M0 188Q70 174 150 188T300 185T400 180V200H0Z"/>');
+const across = f => [0, 400, 800, 1200].map(f).join("");
+const scene = svg("0 0 1600 200", across(o => peak(o + 70, 62, 110, "#7f9df0") + peak(o + 330, 48, 130, "#6c8be6")) + across(o => peak(o + 200, 92, 120, "#2454C7")) + across(o => peak(o, 122, 100, "#142FA8")) +
+  '<path fill="#dfe8ff" d="M0 176' + "q60-18 130-4t140 2t130 2".repeat(4) + 'V200H0Z"/>' + across(o => [18, 36, 52, 318, 344, 366, 384].map((x, i) => pine(o + x, 176 + i % 3 * 3, 7 + i % 2 * 3)).join("")) +
+  '<path fill="#fff" d="M0 188' + "q100-14 200 0t200 0".repeat(4) + 'V200H0Z"/>');
 // snow drift along the bottom edge of the header
 const drift = svg("0 0 200 14", '<path fill="#fff" d="M0 14V9q12-7 25-2t28 0q16-8 34-1t30 1q18-9 36-2t28 0q10-3 19 1v8Z"/>', "none");
 // switch scenes: sun over hills / moon over hills
 const sw = (sky1, sky2, orb, h1, h2, moon) => svg("0 0 56 28", `<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${sky1}"/><stop offset="1" stop-color="${sky2}"/></linearGradient></defs><rect width="56" height="28" fill="url(#g)"/>` +
   (moon ? `<circle cx="13" cy="9" r="4.5" fill="${orb}"/><circle cx="15.5" cy="7.5" r="4" fill="${sky1}"/><path d="M28 4l-6 4M36 3l-4 3" stroke="#fff" stroke-width=".7"/>` : `<circle cx="42" cy="9" r="5" fill="${orb}"/>`) +
   `<path fill="${h1}" d="M0 24L13 14l9 7 14-11 20 15v3H0Z"/><path fill="${h2}" d="M0 25q14-6 28-1t28-2v6H0Z"/>`, "none");
-const M = "html.mb", D = "html.dark.mb", hues = ["#9db8ff", "#7f9df0", "#c5d6ff", "#5f7fe0", "#e9f0ff", "#b3c6fb", "#f4f8ff"];
+const M = "html.mb", D = "html.dark.mb", hues = ["#7f9df0", "#5f7fe0", "#9db8ff", "#2e54c9", "#8aa8f5", "#4669d6", "#a9c1ff"];
 const gift = ["#f9b8cf", "#f6a5c0", "#fbd0e0", "#f28cb1", "#ffd9c9", "#e8c4f0", "#fff0f5"].map((c, i) => `${M} polygon[fill="${c}"]{fill:${hues[i]}}`).join("");
 const css = document.createElement("style");
 css.textContent = `
@@ -34,8 +35,9 @@ ${M} .pal i{left:19px;transform:scaleX(-1);background:linear-gradient(#1d2a82,#0
 ${M}{--bg:#F4F7FF;--pk:#142FA8;--pk2:#2454C7;--pl:#E3EAFB;--tx:#101D79;--mu:#596091;--cd:#fff}
 ${D}{--bg:#080F50;--pk:#4868e0;--pl:#1d2a82;--tx:#eef1ff;--mu:#aeb8e8;--cd:#111a66}
 ${gift}
-${M} [fill="#f06e9c"]{fill:#E77DAB}
-${M} [stroke="#f06e9c"]{stroke:#E77DAB}
+${M} [fill="#f06e9c"]{fill:#fff}
+${M} [stroke="#f06e9c"]{stroke:#fff}
+${M} :is(.art,#intro) svg{filter:drop-shadow(0 4px 8px rgba(5,10,56,.55))}
 ${M} body{background:var(--bg)!important}
 ${M} :is(.sp,.dots){display:none}
 ${M} #intro{background:linear-gradient(#080F50,#142FA8)}
@@ -50,7 +52,7 @@ ${M} :is(.ghost,.ch,.sm){background:var(--pl)!important;color:var(--tx)!importan
 ${M} :is(.big,#panel h3){color:var(--tx)}
 ${M} .bar{background:var(--pl)}
 ${M} .badge{background:#E77DAB;color:#fff}
-${M} .card.hero{position:relative;border:0!important;padding-bottom:130px;background:${scene} bottom/100% 190px no-repeat,linear-gradient(180deg,#050a38,#101D79 45%,#4868e0)!important}
+${M} .card.hero{position:relative;border:0!important;padding-bottom:150px;background:${scene} bottom/100% 170px no-repeat,linear-gradient(180deg,#050a38,#101D79 45%,#4868e0)!important}
 ${M} .hero::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle,#fff 1.6px,transparent 2.4px) 0 0/90px 100px,radial-gradient(circle,#fff 1px,transparent 1.8px) 40px 30px/60px 75px,radial-gradient(circle,rgba(255,255,255,.7) 2px,transparent 3px) 20px 60px/130px 150px;animation:snow 14s linear infinite}
 @keyframes snow{to{background-position:90px 600px,-20px 480px,150px 660px}}
 ${M} .hero>*{position:relative}
