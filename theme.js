@@ -1,62 +1,90 @@
-// Fragments "Midnight Blue" theme. Everything is scoped to html.mb, so the original theme is untouched.
+// Fragments: header switches + "Midnight Blue" snow theme (scoped to html.mb).
 (() => {
 const uri = s => 'url("data:image/svg+xml,' + encodeURIComponent(s) + '")';
-const art = (body, vb) => uri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}" preserveAspectRatio="none">${body}</svg>`);
-const hills = art('<path fill="#2454C7" opacity=".55" d="M0 200V120C30 110 50 40 75 45s35 70 70 75 50-90 80-85 35 80 75 85 45-55 70-55 30 50 30 50V200Z"/><path fill="#101D79" d="M0 200V150c40-30 60 5 100-10s60-30 90 0 70-25 110-5 60-5 100 5v60Z"/>', "0 0 400 200");
-const wave = c => art(`<path fill="${c}" d="M0 60V38C25 38 35 22 60 26s30 16 55 10 30-32 65-32 35 30 62 34 30-14 55-8 25 22 50 20 30 8 53 14v-4 0V60Z"/>`, "0 0 400 60");
-const M = "html.mb", D = "html.dark.mb";
+const svg = (vb, b, fit = "xMidYMax slice") => uri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}" preserveAspectRatio="${fit}">${b}</svg>`);
+const peak = (x, y, w, c) => { const k = (200 - y) / w, a = w * .3, b = y + a * k;
+  return `<path fill="${c}" d="M${x - w} 200L${x} ${y}L${x + w} 200Z"/><path fill="#fff" d="M${x} ${y}L${x + a} ${b}l${-a * .35} -5-${a * .3} 9-${a * .4} -8-${a * .35} 7-${a * .25} -6-${a * .35} 3Z"/>`; };
+const pine = (x, y, s) => `<path fill="#0b1668" d="M${x} ${y - 3 * s}l${s} ${1.4 * s}h-${s * .5}l${s * .9} ${1.4 * s}h-${2.8 * s}l${s * .9}-${1.4 * s}h-${s * .5}Z"/>`;
+const scene = svg("0 0 400 200", peak(70, 62, 110, "#7f9df0") + peak(330, 48, 130, "#6c8be6") + peak(200, 92, 120, "#2454C7") + peak(30, 120, 100, "#142FA8") + peak(385, 118, 100, "#142FA8") +
+  '<path fill="#dfe8ff" d="M0 176Q60 158 130 172T270 168T400 164V200H0Z"/>' + [18, 36, 52, 318, 344, 366, 384].map((x, i) => pine(x, 176 + i % 3 * 3, 7 + i % 2 * 3)).join("") +
+  '<path fill="#fff" d="M0 188Q70 174 150 188T300 185T400 180V200H0Z"/>');
+// snow drift along the bottom edge of the header
+const drift = svg("0 0 200 14", '<path fill="#fff" d="M0 14V9q12-7 25-2t28 0q16-8 34-1t30 1q18-9 36-2t28 0q10-3 19 1v8Z"/>', "none");
+// switch scenes: sun over hills / moon over hills
+const sw = (sky1, sky2, orb, h1, h2, moon) => svg("0 0 56 28", `<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${sky1}"/><stop offset="1" stop-color="${sky2}"/></linearGradient></defs><rect width="56" height="28" fill="url(#g)"/>` +
+  (moon ? `<circle cx="13" cy="9" r="4.5" fill="${orb}"/><circle cx="15.5" cy="7.5" r="4" fill="${sky1}"/><path d="M28 4l-6 4M36 3l-4 3" stroke="#fff" stroke-width=".7"/>` : `<circle cx="42" cy="9" r="5" fill="${orb}"/>`) +
+  `<path fill="${h1}" d="M0 24L13 14l9 7 14-11 20 15v3H0Z"/><path fill="${h2}" d="M0 25q14-6 28-1t28-2v6H0Z"/>`, "none");
+const M = "html.mb", D = "html.dark.mb", hues = ["#9db8ff", "#7f9df0", "#c5d6ff", "#5f7fe0", "#e9f0ff", "#b3c6fb", "#f4f8ff"];
+const gift = ["#f9b8cf", "#f6a5c0", "#fbd0e0", "#f28cb1", "#ffd9c9", "#e8c4f0", "#fff0f5"].map((c, i) => `${M} polygon[fill="${c}"]{fill:${hues[i]}}`).join("");
 const css = document.createElement("style");
 css.textContent = `
-${M}{--bg:#F0F2FA;--pk:#142FA8;--pk2:#2454C7;--pl:#E3E8F8;--tx:#101D79;--mu:#596091;--cd:#fff}
-${D}{--bg:#080F50;--pk:#4868e0;--pk2:#2454C7;--pl:#1d2a82;--tx:#eef1ff;--mu:#aeb8e8;--cd:#111a66}
+#top .lg{font-size:18px!important}
+.thm,.pal{flex:none;border:0;padding:0;width:52px!important;height:28px!important;border-radius:99px!important;position:relative;cursor:pointer;overflow:hidden}
+.thm{background:${sw("#ffd36b", "#ff8fb1", "#fff8d6", "#f06e9c", "#c8457a")} center/cover!important;box-shadow:inset 0 0 0 1px rgba(255,255,255,.5)}
+html.dark .thm{background-image:${sw("#3b1542", "#a4487a", "#fff", "#7a2f66", "#45174a", 1)}!important}
+${M} .thm{background-image:${sw("#8fb4ff", "#eaf1ff", "#fff", "#5f7fe0", "#fff")}!important}
+${D} .thm{background-image:${sw("#050a38", "#2454C7", "#fff", "#142FA8", "#c5d6ff", 1)}!important}
+.thm svg{display:none}
+.thm::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#e4e4ee);box-shadow:0 1px 4px rgba(0,0,0,.35);transition:left .3s}
+html.dark .thm::after{left:27px}
+.pal{background:linear-gradient(#2a0f1c,#4a1e33);box-shadow:inset 0 2px 5px rgba(0,0,0,.6),0 3px 8px rgba(0,0,0,.2)}
+.pal i{position:absolute;top:3px;left:3px;width:30px;height:22px;border-radius:99px;display:grid;place-items:center;font:700 13px/1 system-ui;font-style:normal;color:#fff;border:2px solid transparent;background:linear-gradient(#5a2a42,#3a1628) padding-box,conic-gradient(from 40deg,#fff,#f06e9c,#6b3a52,#fff,#ffd36b,#8a6a7a,#fff) border-box;transition:left .3s}
+${M} .pal{background:linear-gradient(#02041c,#0b1352)}
+${M} .pal i{left:19px;transform:scaleX(-1);background:linear-gradient(#1d2a82,#0d1760) padding-box,conic-gradient(from 40deg,#fff,#6f9bff,#27337a,#fff,#E77DAB,#8f9ac8,#fff) border-box}
+@media(max-width:700px){#top{flex-wrap:wrap;row-gap:4px}#top nav{order:5;width:100%;justify-content:space-between}}
+${M}{--bg:#F4F7FF;--pk:#142FA8;--pk2:#2454C7;--pl:#E3EAFB;--tx:#101D79;--mu:#596091;--cd:#fff}
+${D}{--bg:#080F50;--pk:#4868e0;--pl:#1d2a82;--tx:#eef1ff;--mu:#aeb8e8;--cd:#111a66}
+${gift}
+${M} [fill="#f06e9c"]{fill:#E77DAB}
+${M} [stroke="#f06e9c"]{stroke:#E77DAB}
 ${M} body{background:var(--bg)!important}
-${M} :is(.sp,.dots,.aur){opacity:.18;filter:hue-rotate(250deg)}
-${M} #top{background:linear-gradient(120deg,#080F50,#101D79 55%,#142FA8)!important;box-shadow:0 8px 24px rgba(8,15,80,.3)}
+${M} :is(.sp,.dots){display:none}
+${M} #intro{background:linear-gradient(#080F50,#142FA8)}
+${M} #intro :is(b,i){color:#fff}
+${M} #top{background:${drift} bottom/220px 12px repeat-x,linear-gradient(120deg,#080F50,#101D79 55%,#142FA8)!important;padding-bottom:16px}
 ${M} #top :is(.lg,.pl){color:#fff!important}
 ${M} #top .pl.on{background:#fff!important;color:#101D79!important}
-${M} :is(.card,#panel,#qz .qb,#qz .qc){background:var(--cd)!important;border-color:var(--pl)!important;box-shadow:0 8px 28px rgba(16,29,121,.1)}
+${M} :is(.card,#panel,#qz .qb,#qz .qc){background:var(--cd)!important;border-color:var(--pl)!important;box-shadow:0 10px 30px rgba(16,29,121,.12)}
 ${M} :is(.pk,.ic:not(.ghost),.tool .pkb){background:linear-gradient(135deg,#2454C7,#142FA8)!important;color:#fff!important;box-shadow:0 6px 16px rgba(20,47,168,.28)}
 ${M} :is(.ghost,.ch,.sm){background:var(--pl)!important;color:var(--tx)!important}
-${M} :is(.big,#panel h3,#qz .qres){color:var(--tx)}
+${M} :is(.big,#panel h3){color:var(--tx)}
 ${M} .bar{background:var(--pl)}
-${M} .badge{background:#E77DAB}
-${M} .card.hero{color:#fff;border:0!important;padding-bottom:84px;background:${wave("#fff")} bottom/100% 64px no-repeat,${hills} bottom 30px center/100% 62% no-repeat,radial-gradient(circle at 82% 26%,#E77DAB 0 22px,rgba(231,125,171,.25) 23px 40px,transparent 41px),linear-gradient(170deg,#080F50,#142FA8 65%,#2454C7)!important}
-${D} .card.hero{background:${wave("#111a66")} bottom/100% 64px no-repeat,${hills} bottom 30px center/100% 62% no-repeat,linear-gradient(170deg,#050a38,#101D79 65%,#142FA8)!important}
-${M} .hero :is(h1,p){color:#fff!important;text-shadow:0 2px 10px rgba(8,15,80,.6)}
+${M} .badge{background:#E77DAB;color:#fff}
+${M} .card.hero{position:relative;border:0!important;padding-bottom:130px;background:${scene} bottom/100% 190px no-repeat,linear-gradient(180deg,#050a38,#101D79 45%,#4868e0)!important}
+${M} .hero::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle,#fff 1.6px,transparent 2.4px) 0 0/90px 100px,radial-gradient(circle,#fff 1px,transparent 1.8px) 40px 30px/60px 75px,radial-gradient(circle,rgba(255,255,255,.7) 2px,transparent 3px) 20px 60px/130px 150px;animation:snow 14s linear infinite}
+@keyframes snow{to{background-position:90px 600px,-20px 480px,150px 660px}}
+${M} .hero>*{position:relative}
+${M} .hero :is(h1,p){color:#fff!important;text-shadow:0 2px 12px rgba(5,10,56,.7)}
 ${M} .hero .ghost{background:#fff!important;color:#101D79!important}
-${M} .tile:not(.fire){background:var(--cd)!important;box-shadow:0 4px 16px rgba(16,29,121,.13)}
-${D} .tile.fire{--fbg:#111a66}
-${M} :is(.tile .th,.cover,.sm-ic){background:${hills} bottom/100% 70% no-repeat,linear-gradient(160deg,#142FA8,#7f9bea)!important}
-${M} .srch,${M} :is(input,textarea,select){background-color:var(--cd)!important;color:var(--tx)!important;border-color:var(--pl)!important}
+${M} .tile:not(.fire){background:var(--cd)!important;box-shadow:0 4px 16px rgba(16,29,121,.14)}
+${M} :is(.tile .th,.cover,.sm-ic){background:${scene} bottom/cover,linear-gradient(#101D79,#5f7fe0)!important;text-shadow:0 1px 6px #050a38}
+${M} :is(input,textarea,select,.srch){background-color:var(--cd)!important;color:var(--tx)!important;border-color:var(--pl)!important}
 ${M} .srch input{background:none!important}
-${M} :is(input,audio){accent-color:#2454C7}
-${M} #mv{background:var(--bg)}
 ${M} #vp{background-image:radial-gradient(circle,rgba(36,84,199,.22) 1.5px,transparent 2px)}
 ${M} #world path{stroke:#2454C7!important}
 ${M} #world path.rq{stroke:#E77DAB!important}
 ${M} .zone{background:rgba(36,84,199,.06)!important;border-color:rgba(36,84,199,.35)!important;box-shadow:none}
 ${M} .zone b{background:#101D79!important}
 ${M} .n:not(.rt,.done){background:var(--cd)!important;color:var(--tx)!important;border-color:#aebcec;border-left-color:#2454C7!important}
-${M} .n.started:not(.rt){background:var(--pl)!important}
-${M} .n:is(.rt,.done){background:linear-gradient(135deg,#142FA8,#080F50)!important;color:#fff!important;border-left-color:#E77DAB!important}
+${M} .n:is(.rt,.done):not(.fire){background:linear-gradient(135deg,#142FA8,#080F50)!important;color:#fff!important;border-left-color:#E77DAB!important}
 ${M} .n small{color:inherit;opacity:.75}
-${M} .n.hit{outline-color:#E77DAB}
 ${M} :is(.tool button,.stt){background:var(--cd);color:var(--tx)}
-${M} #qz .qo{border-color:var(--pl)}
-.mb-pick{border:0;border-radius:999px;font:inherit;font-weight:700;font-size:12px;padding:7px 8px;background:#fff;color:#5a3947;max-width:112px}
-@media(max-width:560px){#top{flex-wrap:wrap}}`;
+@media(prefers-reduced-motion:reduce){${M} .hero::before{animation:none}}`;
 document.head.append(css);
 
 const root = document.documentElement, meta = document.querySelector('meta[name="theme-color"]'), old = meta && meta.content;
-const pick = h("select", { class: "mb-pick", "aria-label": "Theme" }, h("option", { value: "" }, "Original"), h("option", { value: "mb" }, "Midnight Blue"));
+const knob = h("i", {}, "→"), pal = h("button", { class: "pal" }, knob);
+let mb = false;
 const set = v => {
-  root.classList.toggle("mb", v === "mb");
-  if (meta) meta.content = v === "mb" ? "#080F50" : old;
-  pick.value = v;
+  mb = v;
+  root.classList.toggle("mb", v);
+  if (meta) meta.content = v ? "#080F50" : old;
+  pal.setAttribute("aria-label", v ? "Switch to the original theme" : "Switch to Midnight Blue");
 };
-pick.onchange = () => { set(pick.value); try { localStorage.setItem("fr_theme", pick.value); } catch (e) {} };
-$("#top").append(pick);
-let saved = "";
-try { saved = localStorage.getItem("fr_theme") === "mb" ? "mb" : ""; } catch (e) {}
+pal.onclick = () => { set(!mb); try { localStorage.setItem("fr_palette", mb ? "mb" : ""); } catch (e) {} };
+$("#top").append(pal);
+// its own key: "fr_theme" already stores light/dark
+let saved = false;
+try { saved = localStorage.getItem("fr_palette") === "mb"; } catch (e) {}
 set(saved);
 })();
