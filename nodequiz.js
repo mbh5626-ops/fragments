@@ -9,17 +9,41 @@ const known = (d, q) => q.node_title && d.nodes.some(n => n.t === q.node_title);
 const forNode = (d, n, isRoot) => mine(d).filter(q => q.node_title === n.t || (isRoot && !known(d, q)));
 const rootOf = d => $("#world .n.rt")?.getAttribute("aria-label")?.startsWith((d.nodes[0]?.t || "") + " ") ? d.nodes[0] : null;
 
-// open the normal Quizzes window, then press Start on the chosen quiz
+// Load the quiz window straight from quiz.js (only its first part, so nothing gets added twice).
+let loading = null;
+const windowReady = () => window.FQ ? Promise.resolve(window.FQ) : loading || (loading = fetch("quiz.js").then(r => r.text()).then(src => {
+  const cut = src.indexOf("// ---- quiz button inside every map ----");
+  if (cut < 0) throw new Error("quiz.js has changed");
+  document.head.append(h("script", {}, src.slice(0, cut) + "window.FQ={listView};})();"));
+  if (!window.FQ) throw new Error("could not start");
+  return window.FQ;
+}).catch(e => { loading = null; alert("Could not open quizzes: " + e.message); throw e; }));
+const openList = d => windowReady().then(F => F.listView("map", d.key || d.subject, d.subject));
+
+// the Quizzes button sits on the page itself, bottom right, so nothing in the map can hide or remove it
+const css = document.createElement("style");
+css.textContent = `#mv .qfab{display:none}
+#fq-btn{position:fixed;right:12px;bottom:52px;z-index:60;padding:10px 18px;font-size:14px}
+#fq-btn[hidden]{display:none}
+@media(max-width:820px){#fq-btn{bottom:calc(140px + env(safe-area-inset-bottom,0px))}}`;
+document.head.append(css);
+const fab = h("button", { id: "fq-btn", class: "pk", hidden: "", onclick: () => { const d = map(); if (d) openList(d); } }, "📝 Quizzes");
+document.body.append(fab);
+function button() {
+  const d = map(), hide = !d || !$("#mv") || !!$("#panel.o");
+  if (fab.hidden !== hide) fab.hidden = hide;
+  if (hide) return;
+  const n = mine(d).length, text = "📝 Quizzes" + (n ? " (" + n + ")" : "");
+  if (fab.textContent !== text) fab.textContent = text;
+}
+
+// open the Quizzes window, then press Start on the chosen quiz
 function start(q) {
-  const fab = $("#mv .qfab");
-  if (!fab) return;
-  fab.click();
-  let tries = 0;
-  const t = setInterval(() => {
+  const d = map(); if (!d) return;
+  openList(d).then(() => {
     const card = $$("#qz .qc").find(c => c.querySelector("b")?.textContent === q.title && c.querySelector(".pk"));
-    if (card) card.querySelector(".pk").click();
-    if (card || ++tries > 60 || !$("#qz")) clearInterval(t);
-  }, 150);
+    card?.querySelector(".pk").click();
+  });
 }
 
 function paint() {
@@ -82,6 +106,6 @@ async function load() {
 }
 addEventListener("hashchange", load);
 new MutationObserver(paint).observe(app, { childList: true, subtree: true });
-setInterval(() => { paint(); label(); }, 700);
+setInterval(() => { button(); paint(); label(); }, 500);
 load();
 })();
