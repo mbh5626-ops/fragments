@@ -18,7 +18,6 @@ const M = "html.mb", D = "html.dark.mb", hues = ["#9db8ff", "#7f9df0", "#c5d6ff"
 const gift = ["#f9b8cf", "#f6a5c0", "#fbd0e0", "#f28cb1", "#ffd9c9", "#e8c4f0", "#fff0f5"].map((c, i) => `${M} polygon[fill="${c}"]{fill:${hues[i]}}`).join("");
 const css = document.createElement("style");
 css.textContent = `
-#top .lg{font-size:18px!important}
 .thm,.pal{flex:none;border:0;padding:0;width:52px!important;height:28px!important;border-radius:99px!important;position:relative;cursor:pointer;overflow:hidden}
 .thm{background:${sw("#ffd36b", "#ff8fb1", "#fff8d6", "#f06e9c", "#c8457a")} center/cover!important;box-shadow:inset 0 0 0 1px rgba(255,255,255,.5)}
 html.dark .thm{background-image:${sw("#3b1542", "#a4487a", "#fff", "#7a2f66", "#45174a", 1)}!important}
@@ -31,7 +30,7 @@ html.dark .thm::after{left:27px}
 .pal i{position:absolute;top:3px;left:3px;width:30px;height:22px;border-radius:99px;display:grid;place-items:center;font:700 13px/1 system-ui;font-style:normal;color:#fff;border:2px solid transparent;background:linear-gradient(#5a2a42,#3a1628) padding-box,conic-gradient(from 40deg,#fff,#f06e9c,#6b3a52,#fff,#ffd36b,#8a6a7a,#fff) border-box;transition:left .3s}
 ${M} .pal{background:linear-gradient(#02041c,#0b1352)}
 ${M} .pal i{left:19px;transform:scaleX(-1);background:linear-gradient(#1d2a82,#0d1760) padding-box,conic-gradient(from 40deg,#fff,#6f9bff,#27337a,#fff,#E77DAB,#8f9ac8,#fff) border-box}
-@media(max-width:700px){#top{flex-wrap:wrap;row-gap:4px}#top nav{order:5;width:100%;justify-content:space-between}}
+@media(max-width:820px){#top .pal{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:72px;z-index:40}body.mv #top .pal{display:none}}
 ${M}{--bg:#F4F7FF;--pk:#142FA8;--pk2:#2454C7;--pl:#E3EAFB;--tx:#101D79;--mu:#596091;--cd:#fff}
 ${D}{--bg:#080F50;--pk:#4868e0;--pl:#1d2a82;--tx:#eef1ff;--mu:#aeb8e8;--cd:#111a66}
 ${gift}
@@ -41,10 +40,11 @@ ${M} body{background:var(--bg)!important}
 ${M} :is(.sp,.dots){display:none}
 ${M} #intro{background:linear-gradient(#080F50,#142FA8)}
 ${M} #intro :is(b,i){color:#fff}
-${M} #top{background:${drift} bottom/220px 12px repeat-x,linear-gradient(120deg,#080F50,#101D79 55%,#142FA8)!important;padding-bottom:16px}
+${M} #top{background:linear-gradient(120deg,#080F50,#101D79 55%,#142FA8)!important}
+@media(min-width:821px){${M} #top{background:${drift} bottom/220px 12px repeat-x,linear-gradient(120deg,#080F50,#101D79 55%,#142FA8)!important;padding-bottom:16px}}
 ${M} #top :is(.lg,.pl){color:#fff!important}
 ${M} #top .pl.on{background:#fff!important;color:#101D79!important}
-${M} :is(.card,#panel,#qz .qb,#qz .qc){background:var(--cd)!important;border-color:var(--pl)!important;box-shadow:0 10px 30px rgba(16,29,121,.12)}
+${M} :is(.card:not(.hero),#panel,#qz .qb,#qz .qc){background:var(--cd)!important;border-color:var(--pl)!important;box-shadow:0 10px 30px rgba(16,29,121,.12)}
 ${M} :is(.pk,.ic:not(.ghost),.tool .pkb){background:linear-gradient(135deg,#2454C7,#142FA8)!important;color:#fff!important;box-shadow:0 6px 16px rgba(20,47,168,.28)}
 ${M} :is(.ghost,.ch,.sm){background:var(--pl)!important;color:var(--tx)!important}
 ${M} :is(.big,#panel h3){color:var(--tx)}
@@ -69,16 +69,37 @@ ${M} .n:not(.rt,.done){background:var(--cd)!important;color:var(--tx)!important;
 ${M} .n:is(.rt,.done):not(.fire){background:linear-gradient(135deg,#142FA8,#080F50)!important;color:#fff!important;border-left-color:#E77DAB!important}
 ${M} .n small{color:inherit;opacity:.75}
 ${M} :is(.tool button,.stt){background:var(--cd);color:var(--tx)}
+${M} .n.started:not(.rt){background:var(--pl)!important;border-color:#2454C7!important}
+${D}{--pk2:#6f8ff5}
+${D} :is(.tile:not(.fire),.tool button:not(.pkb),.tool input,.tool select,.stt,#mm,.rw,.rw .ti,.stack input,.stack select,#panel textarea,.more>*,main select){background:var(--cd)!important;color:var(--tx)!important}
+${D} :is(#panel .fa,#panel .act.ghost,#pdf .avb,.mu a){color:#d5deff!important}
+${M} :is(.tile:not(.fire),.srch,.tool button,.tool input,.tool select,.stt,#mm,#panel,.rw,.n,.f.fx,main select,.mc,.lgc){box-shadow:0 4px 14px rgba(16,29,121,.18)!important}
+${M} .n.next{box-shadow:0 0 0 4px rgba(36,84,199,.35)!important}
+${M} .n.hasm{border-color:#aebcec}
+${M} .n.hit{outline-color:#E77DAB}
+${M} .n:not(.rt,.done) .tg{background:var(--pl)}
+${M} :is(.mc.v,.k-video .fi,.k-file .fi,#top .lgc){background:linear-gradient(135deg,#6f9bff,#2454C7)!important}
+${M} :is(.mc.p,.k-pdf .fi){background:#142FA8!important}
+${M} :is(.mc.s,.k-ppt .fi){background:#E77DAB!important}
+${M} :is(.n.done,.n.rt) .mc{background:#fff!important;color:#142FA8}
+${M} .rw{border-left-color:#2454C7!important}
+${M} .sm.dn{background:#fde4ea!important;color:#a8143c!important}
+${M} #mm{filter:hue-rotate(250deg)}
+${M} :is(#qz,#ofl){background:rgba(8,15,80,.55)}
+${M} .offb{background:#101D79}
+${M} #pdf .avb{background:linear-gradient(90deg,rgba(36,84,199,.35) var(--p,0%),var(--pl) var(--p,0%))}
+${M} #top .pl:hover:not(.on){background:rgba(255,255,255,.14)!important}
+html:not(.mb) :is(.mc.v,#panel .k-video .fi,.sm-ic,.cover){background:linear-gradient(135deg,#f58bb2,#d94f80)}
 @media(prefers-reduced-motion:reduce){${M} .hero::before{animation:none}}`;
 document.head.append(css);
 
-const root = document.documentElement, meta = document.querySelector('meta[name="theme-color"]'), old = meta && meta.content;
+const root = document.documentElement;
 const knob = h("i", {}, "→"), pal = h("button", { class: "pal" }, knob);
 let mb = false;
 const set = v => {
   mb = v;
   root.classList.toggle("mb", v);
-  if (meta) meta.content = v ? "#080F50" : old;
+  document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.content = v ? "#080F50" : "#fde9ef");
   pal.setAttribute("aria-label", v ? "Switch to the original theme" : "Switch to Midnight Blue");
 };
 pal.onclick = () => { set(!mb); try { localStorage.setItem("fr_palette", mb ? "mb" : ""); } catch (e) {} };
