@@ -30,4 +30,26 @@ const P = CanvasRenderingContext2D.prototype;
     d.set.call(this, v);
   } });
 });
+
+const more = document.createElement("style");
+more.textContent = `
+html:not(.mb) body .tile .th:not(.ph){background:linear-gradient(160deg,#f58bb2,#b83d69)!important}
+html:not(.mb) body .cvp .pv{background:linear-gradient(#2b1020,#a43f68)}
+html.dark body .sm.dn{background:#5c1f33!important;color:#ffd0dd!important}
+.cr>.row>b{flex:1 0 100%}
+@media(max-width:820px){#top .thm,#top .pal{transition:opacity .2s}body.sc #top .thm,body.sc #top .pal{opacity:0;pointer-events:none}}`;
+document.head.append(more);
+// the header switches step aside once you scroll, so they stop covering the page
+addEventListener("scroll", e => {
+  const el = e.target === document ? document.scrollingElement : e.target;
+  if (el === document.scrollingElement || el.id === "app" || el.tagName === "MAIN") document.body.classList.toggle("sc", el.scrollTop > 30);
+}, true);
+addEventListener("hashchange", () => document.body.classList.remove("sc"));
+// the phone's status bar follows both the theme and light/dark
+const bar = () => {
+  const c = document.documentElement.classList, v = c.contains("mb") ? "#080F50" : c.contains("dark") ? "#22141c" : "#fde9ef";
+  $$('meta[name="theme-color"]').forEach(m => { if (m.content !== v) m.content = v; });
+};
+new MutationObserver(bar).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+setTimeout(bar, 1500);
 })();
