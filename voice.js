@@ -14,8 +14,15 @@ html.mb .vp-cv{background:radial-gradient(circle,#fff 1.2px,transparent 2px) 0 0
 .vp-btns button{border:0;background:none;color:var(--tx);font-size:18px;width:46px;height:46px;cursor:pointer}
 .vp-btns .go{width:64px;height:64px;border-radius:50%;background:var(--a);color:#fff;font-size:22px;box-shadow:0 8px 20px rgba(20,10,60,.3)}
 .vp-voice{margin:8px 0 14px}
+.vp-voice summary{list-style:none;cursor:pointer;padding:11px 16px;border-radius:999px;background:var(--pl);color:var(--tx);font-weight:700;font-size:14px}
+.vp-voice summary::-webkit-details-marker{display:none}
+.vp-voice summary::after{content:"▾";float:right}.vp-voice[open] summary::after{content:"▴"}
+.vp-voice[open] summary{margin-bottom:8px}
 .vp-map{padding-bottom:4px;text-align:center}
-.vp-map .vp-cv{min-height:150px;margin:0 26px;padding:14px 14px 36px}
+.vp-map .vp-cv{min-height:96px;margin:0 auto;max-width:210px;padding:10px 10px 26px}
+.vp-map .vp-cv b{font-size:14px}.vp-map .vp-cv small{font-size:11px}
+.vp-map svg{max-width:240px;margin-top:-24px}
+.vp-map .vp-btns{margin-top:0}.vp-map .vp-btns button{width:40px;height:40px;font-size:14px}.vp-map .vp-btns .go{width:48px;height:48px;font-size:17px}
 .vp-map .st{display:none}`;
 document.head.append(css);
 const audio = new Audio();
@@ -37,6 +44,7 @@ function build(d, n, inMap) {
   const go = h("button", { class: "go", "aria-label": "Play voice explainer" });
   const draw = () => {
     const mine = n.a && audio.src === n.a;
+    el.firstChild.dataset.map = d.i; // cover.js puts this map's picture in the shape
     title.textContent = n.t;
     note.textContent = d.subject + (n.a ? "" : " · no voice yet");
     go.textContent = mine && !audio.paused ? "❚❚" : "▶";
@@ -103,9 +111,8 @@ function tag() {
   if (!t || p.querySelector(".vp-voice")) return;
   const n = cur.nodes.find(x => x.t === t.textContent);
   if (!n?.a) return;
-  const box = h("div", { class: "vp-voice" });
-  t.after(box);
-  box.append(build(cur, n, true));
+  // hidden under its name until tapped
+  t.after(h("details", { class: "vp-voice" }, h("summary", {}, "🎙 Voice explainer"), build(cur, n, true)));
 }
 new MutationObserver(tag).observe(app, { childList: true, subtree: true });
 setInterval(tag, 900);

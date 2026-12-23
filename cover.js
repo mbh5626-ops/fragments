@@ -9,12 +9,29 @@ html body .tile .th.ph{background:linear-gradient(#2b1020,#a43f68)!important}
 html.mb body .tile .th.ph{background:linear-gradient(#050a38,#2454C7)!important}
 .th.ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .th.ph img.cut{object-fit:contain;object-position:bottom;inset:8% 6% 4%;width:88%;height:88%;filter:drop-shadow(0 8px 10px rgba(0,0,0,.45))}
-.cvp{display:flex;align-items:center;gap:14px;margin-top:12px}
-.cvp .pv{width:84px;aspect-ratio:4/5;flex:none;border-radius:0 0 999px 999px;overflow:hidden;position:relative;background:linear-gradient(#141428,#3b3b66)}`;
+.cvp{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:12px}
+.cvp>div:nth-child(2){flex:1;min-width:140px}
+.cvt{width:100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px}.cvt[hidden]{display:none}.cvt label{flex:1 0 100%;display:flex;gap:8px;align-items:center}.cvt input{flex:1;accent-color:var(--pk)}
+.vp-cv{position:relative;overflow:hidden;isolation:isolate}
+.vp-cv img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.vp-cv img.cut{object-fit:contain;object-position:bottom}
+.vp-cv.has::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(transparent 30%,rgba(5,8,30,.8))}
+.vp-cv.has .st{visibility:hidden}
+.cvp .pv{width:130px;cursor:grab;touch-action:none;aspect-ratio:4/5;flex:none;border-radius:0 0 999px 999px;overflow:hidden;position:relative;background:linear-gradient(#141428,#3b3b66)}`;
 document.head.append(css);
 
-// smaller, faster copy of the uploaded picture; "#cut" marks a picture with no background
-const picture = url => h("img", { src: url.replace("/image/upload/", "/image/upload/c_limit,w_600,f_auto,q_auto/"), alt: "", loading: "lazy", class: url.endsWith("#cut") ? "cut" : "" });
+// Edits are kept after "#" in the picture's address; the original upload is never changed.
+const parts = url => { const [src, q = ""] = url.split("#"); return { src, q: new URLSearchParams(q) }; };
+const place = (img, q) => {
+  const num = (k, d) => Number(q.get(k)) || d, z = num("z", 1);
+  img.style.transform = `translate(${num("x", 0)}%,${num("y", 0)}%) scale(${q.has("fx") ? -z : z},${z}) rotate(${num("r", 0)}deg)`;
+};
+const picture = url => {
+  const { src, q } = parts(url);
+  const img = h("img", { src: src.replace("/image/upload/", "/image/upload/c_limit,w_900,f_auto,q_auto/"), alt: "", draggable: "false", class: q.has("cut") ? "cut" : "" });
+  place(img, q);
+  return img;
+};
 
 async function seeThrough(file) {
   const img = await createImageBitmap(file), c = h("canvas", { width: 40, height: 40 }), g = c.getContext("2d");
@@ -30,8 +47,36 @@ function picker(D) {
   const input = h("input", { type: "file", accept: "image/png,image/jpeg,image/webp", style: "display:none" });
   const add = h("button", { class: "sm", onclick: () => input.click() });
   const remove = h("button", { class: "sm dn", onclick: () => { D.img = undefined; show(); } }, "remove");
+  // ---- editing tools: drag to move, slider to zoom, flip, rotate, reset ----
+  const zoom = h("input", { type: "range", min: "0.5", max: "3", step: "0.05", "aria-label": "Zoom" });
+  const change = fn => {
+    if (!D.img) return;
+    const { src, q } = parts(D.img);
+    fn(q);
+    D.img = src + "#" + q;
+    const img = pv.querySelector("img");
+    if (img) place(img, q);
+  };
+  zoom.oninput = () => change(q => q.set("z", zoom.value));
+  const tool = (text, fn) => h("button", { class: "sm", type: "button", onclick: () => change(fn) }, text);
+  const tools = h("div", { class: "cvt" }, h("label", {}, "Zoom ", zoom),
+    tool("⇋ flip", q => q.has("fx") ? q.delete("fx") : q.set("fx", 1)),
+    tool("⟳ rotate", q => q.set("r", (Number(q.get("r")) + 90) % 360)),
+    tool("reset", q => { ["z", "x", "y", "r", "fx"].forEach(k => q.delete(k)); zoom.value = 1; }),
+    h("small", { class: "mu" }, "Drag the picture to move it."));
+  let from = null;
+  pv.onpointerdown = e => { from = [e.clientX, e.clientY]; pv.setPointerCapture(e.pointerId); };
+  pv.onpointerup = pv.onpointercancel = () => from = null;
+  pv.onpointermove = e => {
+    if (!from) return;
+    const dx = (e.clientX - from[0]) / pv.clientWidth * 100, dy = (e.clientY - from[1]) / pv.clientHeight * 100;
+    from = [e.clientX, e.clientY];
+    change(q => [["x", dx], ["y", dy]].forEach(([k, v]) => q.set(k, Math.max(-100, Math.min(100, (Number(q.get(k)) || 0) + v)).toFixed(1))));
+  };
   const show = () => {
     pv.replaceChildren(...(D.img ? [picture(D.img)] : []));
+    tools.hidden = !D.img;
+    zoom.value = D.img ? Number(parts(D.img).q.get("z")) || 1 : 1;
     add.textContent = D.img ? "🖼 change picture" : "🖼 add map picture";
     remove.hidden = !D.img;
     msg.textContent = "JPG, PNG or WebP, up to 10 MB. Pictures with no background work too.";
@@ -48,13 +93,13 @@ function picker(D) {
       body.append("upload_preset", PRESET);
       const r = await (await fetch("https://api.cloudinary.com/v1_1/" + CLOUD + "/image/upload", { method: "POST", body })).json();
       if (!r.secure_url) throw new Error(r.error ? r.error.message : "upload refused");
-      D.img = r.secure_url + (cut ? "#cut" : "");
+      D.img = r.secure_url + (cut ? "#cut=1" : "");
       show();
     } catch (e) { msg.textContent = "Picture upload failed: " + e.message; }
     lock(false); add.disabled = false;
   };
   show();
-  return h("div", { class: "cvp" }, pv, h("div", {}, add, " ", remove, h("br"), msg, input));
+  return h("div", { class: "cvp" }, pv, h("div", {}, add, " ", remove, h("br"), msg, input), tools);
 }
 
 function dress() {
@@ -63,6 +108,15 @@ function dress() {
     if (!url || !th || th.classList.contains("ph")) return;
     th.classList.add("ph");
     th.replaceChildren(picture(url));
+  });
+  // the same picture inside the audio player's shape
+  $$("#app .vp-cv").forEach(cv => {
+    const url = DATA[+cv.dataset.map]?.tree.img || "";
+    if ((cv.dataset.img || "") === url) return;
+    cv.dataset.img = url;
+    cv.querySelector("img")?.remove();
+    cv.classList.toggle("has", !!url);
+    if (url) cv.prepend(picture(url));
   });
   const ol = $("#app .cr .ol");
   if (ol && DRAFT && !$("#app .cvp")) ol.before(picker(DRAFT));
