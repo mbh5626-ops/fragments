@@ -9,7 +9,9 @@ const el = (tag, props = {}, ...kids) => {
 };
 const NOTICE = "This is a moderated group. The admin approves members, can read messages and can remove anyone.";
 document.head.append(el("style", {}, `
-#chatbtn{position:fixed;right:14px;bottom:92px;z-index:60;border:0;border-radius:999px;padding:12px 16px;background:var(--pk,#b83d69);color:#fff;font-weight:700;cursor:pointer}
+#chatbtn{position:fixed;right:0;bottom:92px;z-index:60;border:0;border-radius:999px 0 0 999px;padding:12px 16px 12px 8px;background:var(--pk,#b83d69);color:#fff;font-weight:700;white-space:nowrap;cursor:pointer;transform:translateX(calc(100% - 34px));opacity:.8;transition:transform .25s ease,opacity .25s}
+#chatbtn.out,#chatbtn:focus-visible{transform:none;opacity:1}
+@media (prefers-reduced-motion:reduce){#chatbtn{transition:none}}
 #chat{position:fixed;inset:0;z-index:90;background:var(--bg,#faf4f5);display:flex;flex-direction:column;padding:10px;gap:8px}
 #chat>*{width:100%;max-width:700px;margin-inline:auto;box-sizing:border-box}
 #chat header,#chat .cr1,#chat .send{display:flex;gap:8px;align-items:center}
@@ -148,5 +150,17 @@ async function room(isAdmin) {
     .subscribe(s => { if (s === "SUBSCRIBED") refresh(); });
   refresh();
 }
-document.body.append(el("button", { id: "chatbtn", onclick: open }, "💬 Chat"));
+// The button hides at the screen edge: first tap slides it out, second tap opens the chat.
+let tuck;
+const chatBtn = el("button", { id: "chatbtn", "aria-label": "Community chat", onclick: e => {
+  clearTimeout(tuck);
+  if (chatBtn.classList.contains("out") || e.detail === 0) { // detail 0 = keyboard
+    chatBtn.classList.remove("out");
+    chatBtn.blur();
+    return open();
+  }
+  chatBtn.classList.add("out");
+  tuck = setTimeout(() => chatBtn.classList.remove("out"), 4000);
+} }, "💬 Chat");
+document.body.append(chatBtn);
 })();
