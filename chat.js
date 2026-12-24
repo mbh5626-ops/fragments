@@ -18,8 +18,8 @@ document.head.append(el("style", {}, `
 #chat [hidden]{display:none!important}
 #chat{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;gap:8px;padding:10px;color:#fff;background:#171138 url(${BG}) center/cover}
 #chat>*{width:100%;max-width:700px;margin-inline:auto;box-sizing:border-box}
-#chat header,#chat .row,#chat .send,#chat .bar{display:flex;gap:8px;align-items:center}
-#chat .bar{flex-wrap:wrap}
+#chat header,#chat .row,#chat .send,#chat .acts{display:flex;gap:8px;align-items:center}
+#chat .acts{flex-wrap:wrap}
 #chat .grow,#chat .send input{flex:1;min-width:0}
 #chat .body{flex:1;overflow:auto;display:flex;flex-direction:column;gap:10px}
 #chat input,#chat button{font:inherit;color:inherit;background:#2a2150e6;border:1px solid #ffffff33;border-radius:18px;padding:9px 12px;cursor:pointer}
@@ -150,7 +150,7 @@ async function react(m, emoji) {
 }
 function actions(m) {
   const mine = m.user_id === me.user_id, t = sb.from("chat_messages");
-  return el("div", { class: "bar" }, EMOJI.map(e => btn(e, () => react(m, e))),
+  return el("div", { class: "acts" }, EMOJI.map(e => btn(e, () => react(m, e))),
     btn("Reply", () => setMode("reply", m)),
     m.kind === "text" && btn("Copy", () => navigator.clipboard.writeText(m.body)),
     mine && (m.kind === "text" || m.kind === "image") && btn("Edit", () => setMode("edit", m)),
@@ -169,7 +169,7 @@ function bubble(m) {
     data && m.kind === "voice" && el("audio", { src: m.media, controls: "" }),
     m.kind !== "voice" && el("div", { dir: "auto", class: m.kind === "sticker" ? "big" : "" }, m.body.split(/(https?:\/\/\S+)/).map((p, i) => i % 2 ? el("a", { href: p, target: "_blank", rel: "noopener noreferrer" }, p) : p)),
     el("small", {}, (m.pinned ? "📌 " : "") + new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + (m.edited_at ? " · edited" : "")),
-    Object.keys(counts).length > 0 && el("div", { class: "bar" }, Object.entries(counts).map(([e, n]) => btn(e + " " + n, () => react(m, e)))),
+    Object.keys(counts).length > 0 && el("div", { class: "acts" }, Object.entries(counts).map(([e, n]) => btn(e + " " + n, () => react(m, e)))),
     open_ === m.id && actions(m));
   const toggle = e => { if (e.target.closest("button,audio,a,img")) return; open_ = open_ === m.id ? null : m.id; draw(); };
   bub.onclick = toggle;
@@ -278,7 +278,7 @@ async function room() {
   const down = el("button", { class: "down", "aria-label": "Newest messages", onclick: () => list.scrollTop = list.scrollHeight }, ic(I.down));
   down.hidden = true;
   list.onscroll = () => down.hidden = list.scrollHeight - list.scrollTop - list.clientHeight < 200;
-  const tray = el("div", { class: "bar" }, STICKERS.map(s => btn(s, () => { if (input.value) { input.value += s; input.focus(); } else { tray.hidden = true; post("sticker", s); } })));
+  const tray = el("div", { class: "acts" }, STICKERS.map(s => btn(s, () => { if (input.value) { input.value += s; input.focus(); } else { tray.hidden = true; post("sticker", s); } })));
   tray.hidden = true;
   const file = el("input", { type: "file", accept: "image/*", hidden: "", onchange: async () => {
     const f = file.files[0];
