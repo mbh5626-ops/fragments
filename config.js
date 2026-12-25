@@ -1,6 +1,9 @@
 // Fragments database connection (public publishable key; security is enforced by database policies).
 window.FRAGMENTS_CONFIG = { url: "https://bfjaqnminxfgjscuvqxd.supabase.co", key: "sb_publishable_aldpuZKXmQGWk7TmI7qGCw_pZh5nAAj" };
 // Loads the add-ons (accounts, drafts, dark mode, PDF viewer, fire highlight, themes) after the page script has run.
+// Draw the page behind the phone's bottom gesture bar, so it takes the color of the current theme.
+(() => { const v = document.querySelector('meta[name="viewport"]'); if (v && !v.content.includes("viewport-fit")) v.content += ", viewport-fit=cover";
+  const s = document.createElement("style"); s.textContent = "body{padding-top:env(safe-area-inset-top,0px)}"; document.head.appendChild(s); })();
 addEventListener("DOMContentLoaded", () => {
   // sb.storage is new on every read, which silently dropped the add-ons changes (so files never reached R2). Keep one copy.
   if (typeof sb !== "undefined" && sb) { const storage = sb.storage; Object.defineProperty(sb, "storage", { value: storage }); }
