@@ -241,7 +241,7 @@ async function store(D, status, msg) {
   };
   const c = D.root.filter(x => x.t.trim() || x.c.length || x.file || x.video || x.au || (x.vs && x.vs.length)).map(conv);
   if (status === "pending" && !c.length) return msg.textContent = "Add at least one fragment with a title.";
-  if (paths.length > 30) return msg.textContent = "Max 30 files per map.";
+  if (paths.length > 100) return msg.textContent = "Max 100 files per map.";
   msg.textContent = "Saving…";
   for (const [n, key, path, type] of ups) {
     const x = n[key];
