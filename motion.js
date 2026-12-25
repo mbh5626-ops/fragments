@@ -1,4 +1,4 @@
-// Page motion: cards open like book covers and content rises in. Switches itself off on weak devices.
+// Page motion: a light fade-in for the first cards. Switches itself off on weak devices.
 (() => {
 const app = document.getElementById("app");
 if (!app || !app.animate) return;
@@ -40,12 +40,9 @@ const play = () => {
   items.forEach(el => {
     if (el.parentElement.closest(".card")) return;
     const r = el.getBoundingClientRect();
-    if (r.top > innerHeight || r.bottom < 0 || n > 7) return;
-    const book = el.parentElement.classList.contains("bento") && n % 2 === 0;
-    el.animate(book
-      ? [{ opacity: 0, transform: "perspective(900px) rotateY(-35deg) translateX(30px)" }, { opacity: 1, transform: "perspective(900px) rotateY(0deg)" }]
-      : [{ opacity: 0, transform: "translateY(36px) scale(.96)" }, { opacity: 1, transform: "none" }],
-      { duration: 520, delay: n++ * 80, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards" });
+    if (r.top > innerHeight || r.bottom < 0 || n > 3) return;
+    el.animate([{ opacity: 0, transform: "translateY(12px)" }, { opacity: 1, transform: "none" }],
+      { duration: 220, delay: n++ * 30, easing: "ease-out", fill: "backwards" });
   });
 };
 

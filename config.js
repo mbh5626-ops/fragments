@@ -29,5 +29,5 @@ addEventListener("DOMContentLoaded", () => {
       .replace("if (n.d) o.d = n.d;", "if (n.d) o.d = n.d; if (n.lk) o.lk = 1;")
       .replace('d: n.d || "", open: false,', 'd: n.d || "", lk: n.lk, open: false,'));
   } catch (e) { add("src", "features.js?v=11"); }
-  ["r2.js?v=2", "chat.js?v=2", "fire.js?v=3", "theme.js?v=4", "theme-fixes.js?v=4", "voice.js?v=3", "cover.js?v=2", "qtitles.js?v=1", "navfx.js?v=3", "multifile.js?v=1", "lock.js?v=2", "motion.js?v=2"].forEach(src => add("src", src));
+  ["r2.js?v=2", "chat.js?v=2", "fire.js?v=3", "theme.js?v=4", "theme-fixes.js?v=4", "voice.js?v=3", "cover.js?v=2", "qtitles.js?v=1", "navfx.js?v=3", "multifile.js?v=1", "lock.js?v=2", "motion.js?v=3"].forEach(src => add("src", src));
 });
