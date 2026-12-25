@@ -14,18 +14,23 @@ css.textContent = `
 html.calm *,html.calm *::before,html.calm *::after{animation-duration:.001s!important;animation-delay:0s!important;animation-iteration-count:1!important;transition:none!important;scroll-behavior:auto!important}
 html:not(.calm) #app .card{transition:scale .2s}
 html:not(.calm) #app .card:active{scale:.98}
-#motionbtn{display:block;margin:20px auto 120px;border:0;border-radius:999px;padding:12px 20px;font:inherit;font-weight:700;background:var(--pl,#f7e1e8);color:inherit;cursor:pointer}
-#motionbtn[hidden]{display:none}`;
+#motionbtn{display:block;margin:20px auto 40px;flex:none;align-self:center;grid-column:1/-1;border:0;border-radius:999px;padding:12px 20px;font:inherit;font-weight:700;background:var(--pl,#f7e1e8);color:inherit;cursor:pointer}
+`;
 document.head.appendChild(css);
 
 const btn = document.createElement("button");
 btn.id = "motionbtn";
-app.after(btn);
 const home = () => ["", "#", "#/"].includes(location.hash);
+// The page scrolls inside #app, so the button has to be its last item on the homepage.
+const place = () => {
+  if (!home()) return btn.remove();
+  if (app.lastElementChild !== btn) app.append(btn);
+};
+new MutationObserver(place).observe(app, { childList: true });
 const paint = () => {
   document.documentElement.classList.toggle("calm", !on);
   btn.textContent = on ? "⏸ Stop animations" : "▶ Play animations";
-  btn.hidden = !home();
+  place();
 };
 
 const play = () => {
