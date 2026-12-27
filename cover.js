@@ -15,6 +15,7 @@ html.mb body .tile .th.ph{background:linear-gradient(#050a38,#2454C7)!important}
 .vp-cv{position:relative;overflow:hidden;isolation:isolate}
 .vp-cv img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
 .vp-cv img.cut{object-fit:contain;object-position:bottom}
+.th.ph img.fit,.vp-cv img.fit{object-fit:contain;object-position:center}
 .vp-cv.has::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(transparent 30%,rgba(5,8,30,.8))}
 .vp-cv.has .st{visibility:hidden}
 .cvp .pv{width:130px;cursor:grab;touch-action:none;aspect-ratio:4/5;flex:none;border-radius:0 0 999px 999px;overflow:hidden;position:relative;background:linear-gradient(#141428,#3b3b66)}`;
@@ -26,9 +27,11 @@ const place = (img, q) => {
   const num = (k, d) => Number(q.get(k)) || d, z = num("z", 1);
   img.style.transform = `translate(${num("x", 0)}%,${num("y", 0)}%) scale(${q.has("fx") ? -z : z},${z}) rotate(${num("r", 0)}deg)`;
 };
+// The whole picture is shown, never cropped on its own. Pictures you already moved or zoomed stay as you left them.
+const whole = q => q.has("fit") || ![..."zxy"].some(k => q.has(k));
 const picture = url => {
   const { src, q } = parts(url);
-  const img = h("img", { src: src.replace("/image/upload/", "/image/upload/c_limit,w_900,f_auto,q_auto/"), alt: "", draggable: "false", class: q.has("cut") ? "cut" : "" });
+  const img = h("img", { src: src.replace("/image/upload/", "/image/upload/c_limit,w_900,f_auto,q_auto/"), alt: "", draggable: "false", class: q.has("cut") ? "cut" : whole(q) ? "fit" : "" });
   place(img, q);
   return img;
 };
@@ -48,10 +51,11 @@ function picker(D) {
   const add = h("button", { class: "sm", onclick: () => input.click() });
   const remove = h("button", { class: "sm dn", onclick: () => { D.img = undefined; show(); } }, "remove");
   // ---- editing tools: drag to move, slider to zoom, flip, rotate, reset ----
-  const zoom = h("input", { type: "range", min: "0.5", max: "3", step: "0.05", "aria-label": "Zoom" });
+  const zoom = h("input", { type: "range", min: "0.5", max: "4", step: "0.05", "aria-label": "Zoom" });
   const change = fn => {
     if (!D.img) return;
     const { src, q } = parts(D.img);
+    if (whole(q)) q.set("fit", 1);
     fn(q);
     D.img = src + "#" + q;
     const img = pv.querySelector("img");
@@ -93,7 +97,7 @@ function picker(D) {
       body.append("upload_preset", PRESET);
       const r = await (await fetch("https://api.cloudinary.com/v1_1/" + CLOUD + "/image/upload", { method: "POST", body })).json();
       if (!r.secure_url) throw new Error(r.error ? r.error.message : "upload refused");
-      D.img = r.secure_url + (cut ? "#cut=1" : "");
+      D.img = r.secure_url + (cut ? "#cut=1" : "#fit=1");
       show();
     } catch (e) { msg.textContent = "Picture upload failed: " + e.message; }
     lock(false); add.disabled = false;
