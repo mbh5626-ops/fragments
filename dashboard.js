@@ -116,11 +116,16 @@ const prevRoute = route;
 removeEventListener("hashchange", prevRoute);
 route = () => location.hash === "#/dash" ? dash() : prevRoute();
 addEventListener("hashchange", route);
-const prevAdmin = admin;
-admin = async () => {
-  await prevAdmin();
-  const u = await me(), card = $("#app .card");
-  if (u?.admin && card && location.hash === "#/admin") card.append(h("a", { class: "pk", href: "#/dash", style: "display:block;text-align:center;margin-top:12px;padding:12px;border-radius:99px;text-decoration:none" }, "📊 Open dashboard"));
+// The admin page can be drawn before this file loads, and redraws after sign-in, so watch for it.
+let checking = false;
+const addButton = async () => {
+  if (checking || location.hash !== "#/admin" || $("#dbl") || !$("#app .card")) return;
+  checking = true;
+  const u = await me().catch(() => null), card = $("#app .card");
+  if (u?.admin && card && location.hash === "#/admin" && !$("#dbl")) card.querySelector("h2").after(h("a", { id: "dbl", href: "#/dash", style: "display:block;text-align:center;margin:12px 0;padding:14px;border-radius:99px;background:var(--pk);color:#fff;font-weight:700;text-decoration:none" }, "📊 Open dashboard"));
+  checking = false;
 };
+new MutationObserver(addButton).observe(app, { childList: true, subtree: true });
+addButton();
 if (location.hash === "#/dash") route();
 })();
