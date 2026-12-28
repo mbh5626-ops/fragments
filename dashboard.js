@@ -12,6 +12,15 @@ css.textContent = `
 .db .bar{height:8px;border-radius:9px;overflow:hidden;flex:1}.db .it .bar{flex:none}.db .bar i{display:block;height:100%;background:var(--pk)}`;
 document.head.append(css);
 
+// features.js keeps its own helpers private, so the dashboard has its own.
+const me = async () => {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return null;
+  const a = await sb.from("admins").select("user_id").eq("user_id", session.user.id);
+  return { admin: !!(a.data && a.data.length) };
+};
+const page = (title, ...k) => mount(h("div", { class: "bento" }, h("section", { class: "card wide cr" }, h("h2", {}, title), ...k)));
+
 // ---- count visits (the owner's own device is left out) ----
 const ls = k => { try { return localStorage.getItem(k); } catch { return null; } };
 let device = ls("fr-device");
@@ -55,7 +64,7 @@ ${[0, .5, 1].map(f => `<path d="M0 ${H - f * (H - 10)}H${W}" stroke="var(--mu)" 
 async function dash() {
   const u = await me();
   if (location.hash !== "#/dash") return;
-  if (!u) return login(route);
+  if (!u) return page("Dashboard", h("p", {}, "Sign in first, then open the dashboard again."), h("a", { class: "ch", href: "#/admin" }, "Go to admin sign in"));
   if (!u.admin) return page("Dashboard", h("p", {}, "This account is not an admin."));
   try { localStorage.setItem("fr-owner", "1"); } catch {}
   const [st, rt, mp] = await Promise.all([
@@ -98,7 +107,7 @@ async function dash() {
       list.replaceChildren(...M.filter(x => match(x.title + " " + x.subject)).map(x => {
         const k = "k:" + x.id, live = x.status === "approved";
         return row(x.title, k, (live ? "Published" : x.status === "pending" ? "Waiting for review" : "Draft") + (x.pending_revision?.state === "pending" ? ", changes waiting" : ""),
-          chip("Open", false, () => open(k)), chip("Edit", false, () => edit(x)),
+          chip("Open", false, () => open(k)), chip("Edit", false, () => location.hash = "#/mine"),
           chip(live ? "Unpublish" : "Publish", false, () => confirm((live ? "Hide “" : "Publish “") + x.title + "”?") && act(sb.from("community_maps").update({ status: live ? "draft" : "approved" }).eq("id", x.id))),
           h("button", { class: "sm dn", onclick: () => confirm("Delete “" + x.title + "” for good?") && act(sb.from("community_maps").delete().eq("id", x.id)) }, "Delete"));
       }), ...DATA.filter(d => !d.key && match(d.tree.t)).map(d => row(d.tree.t, keyOf(d), "Built-in", chip("Open", false, () => open(keyOf(d))))));
