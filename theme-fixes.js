@@ -55,4 +55,23 @@ setTimeout(bar, 1500);
 // for a moment before the maps arrive there are none: keep the voice player from starting then
 const baseHome = home;
 home = () => { baseHome(); if (!DATA.length) $("#app .bento .cover")?.classList.remove("cover"); };
+// saved videos: one compact table that scrolls inside itself, so the home page stays short
+const vt = document.createElement("style");
+vt.textContent = `
+.ofc .vtab{max-height:264px;overflow-y:auto;overscroll-behavior:contain;margin-top:8px;border:1px solid var(--pl);border-radius:14px;counter-reset:v}
+.ofc .vtab .pack{display:grid;grid-template-columns:28px 1fr 64px auto;gap:8px;padding:5px 10px;font-size:13px}
+.ofc .vtab .pack::before{counter-increment:v;content:counter(v);opacity:.6}
+.ofc .vtab .pack b{min-width:0}
+.ofc .vtab .pack small{text-align:right}
+.ofc .vtab .pack button{padding:4px 10px;min-height:0;font-size:12px}`;
+document.head.append(vt);
+new MutationObserver(() => {
+  const rows = $$(".ofc>h3~.pack");
+  if (!rows.length) return;
+  const box = document.createElement("div");
+  box.className = "vtab";
+  rows[0].before(box);
+  box.append(...rows);
+  box.previousElementSibling.textContent = "Saved videos (" + rows.length + ")";
+}).observe(document.body, { childList: true, subtree: true });
 })();
